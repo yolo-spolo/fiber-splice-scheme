@@ -11,7 +11,7 @@ export function shareBaseUrl(): string {
   if (!raw) {
     throw new Error(
       "APP_URL не задан: без него нельзя собрать ссылку для заказчика. " +
-        "Укажите адрес сайта в .env, например APP_URL=http://fiber.example:3000",
+        "Укажите адрес сайта в .env, например APP_URL=https://svarki.example.ru",
     );
   }
   // Хвостовой слэш даёт двойной в пути: `${base}/s/…`.

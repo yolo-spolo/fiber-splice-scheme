@@ -10,8 +10,8 @@ afterEach(() => {
 
 describe("shareBaseUrl", () => {
   it("берёт адрес из APP_URL", () => {
-    process.env.APP_URL = "http://svarki.example.ru:3000";
-    expect(shareBaseUrl()).toBe("http://svarki.example.ru:3000");
+    process.env.APP_URL = "https://svarki.example.ru";
+    expect(shareBaseUrl()).toBe("https://svarki.example.ru");
   });
 
   it("срезает хвостовой слэш, чтобы в ссылке не было двойного", () => {

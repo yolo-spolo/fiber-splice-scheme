@@ -32,7 +32,7 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 const SERVICE = process.env.FIBER_SERVICE ?? "fiber";
-const HEALTH_URL = process.env.HEALTH_URL ?? "http://127.0.0.1:3000/login";
+const HEALTH_URL = process.env.HEALTH_URL ?? defaultHealthUrl();
 const BUILD_DIR = path.join(ROOT, ".next-build");
 const LIVE_DIR = path.join(ROOT, ".next");
 const PREV_DIR = path.join(ROOT, ".next-prev");
@@ -43,6 +43,32 @@ const HEALTH_TIMEOUT_MS = Number(process.env.HEALTH_TIMEOUT_MS ?? 90_000);
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const ROLLBACK = process.argv.includes("--rollback");
+
+/**
+ * Адрес проверки после перезапуска: порт берём из `APP_URL` в `.env`, чтобы
+ * не держать боевой порт в репозитории. Схема — http: проверяем приложение
+ * напрямую, мимо прокси. Нестандартная схема — задайте `HEALTH_URL`.
+ */
+function defaultHealthUrl() {
+  try {
+    const appUrl = readEnvValue("APP_URL");
+    const port = appUrl ? new URL(appUrl).port : "";
+    return `http://127.0.0.1:${port || 3000}/login`;
+  } catch {
+    return "http://127.0.0.1:3000/login";
+  }
+}
+
+/** Значение переменной из `.env`: deploy читает его до загрузки окружения. */
+function readEnvValue(name) {
+  try {
+    const text = readFileSync(path.join(ROOT, ".env"), "utf8");
+    const match = new RegExp(`^${name}="?([^"\\n]*)"?`, "m").exec(text);
+    return match?.[1] ?? "";
+  } catch {
+    return "";
+  }
+}
 
 // .env не в git: DATABASE_URL нужен prisma для сверки схемы.
 try {

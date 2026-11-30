@@ -8,7 +8,7 @@ const options: ClosureOption[] = [
     kind: "МУФТА",
     city: "Москва",
     street: "Полярная",
-    house: "26А",
+    house: "12",
     projectId: "p1",
   },
   {
@@ -27,7 +27,7 @@ describe("resolveCableEndpoint", () => {
   it("выбранная муфта даёт ссылку и текстовый снимок адреса", () => {
     expect(resolveCableEndpoint({ closureId: "c1" }, options, "p1")).toEqual({
       closureId: "c1",
-      location: "г. Москва, ул. Полярная, д. 26А",
+      location: "г. Москва, ул. Полярная, д. 12",
     });
   });
 
@@ -65,6 +65,6 @@ describe("resolveCableEndpoint", () => {
   it("выбранная муфта важнее введённого текста", () => {
     expect(
       resolveCableEndpoint({ closureId: "c1", location: "что-то своё" }, options, "p1"),
-    ).toEqual({ closureId: "c1", location: "г. Москва, ул. Полярная, д. 26А" });
+    ).toEqual({ closureId: "c1", location: "г. Москва, ул. Полярная, д. 12" });
   });
 });

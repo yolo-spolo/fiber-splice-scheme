@@ -18,7 +18,7 @@ describe("copyToClipboard", () => {
   it("без Clipboard API (обычный HTTP) не падает и не бросает", async () => {
     // jsdom нет — проверяем именно ветку «нет navigator.clipboard».
     vi.stubGlobal("navigator", {});
-    const result = await copyToClipboard("http://svarki.example.ru:3000/s/abc");
+    const result = await copyToClipboard("https://svarki.example.ru/s/abc");
     expect(["copied", "selected"]).toContain(result);
   });
 

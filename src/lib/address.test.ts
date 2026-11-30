@@ -9,8 +9,8 @@ import {
 
 describe("formatPostalAddress", () => {
   it("собирает полный адрес в привычном порядке", () => {
-    expect(formatPostalAddress({ city: "Москва", street: "Полярная", house: "26А" })).toBe(
-      "г. Москва, ул. Полярная, д. 26А",
+    expect(formatPostalAddress({ city: "Москва", street: "Полярная", house: "12" })).toBe(
+      "г. Москва, ул. Полярная, д. 12",
     );
   });
 
@@ -34,9 +34,9 @@ describe("closureTitle", () => {
         kind: "МУФТА",
         city: "Москва",
         street: "Полярная",
-        house: "15",
+        house: "14",
       }),
-    ).toBe("г. Москва, ул. Полярная, д. 15");
+    ).toBe("г. Москва, ул. Полярная, д. 14");
   });
 
   it("без адреса оставляет привычный номер", () => {
