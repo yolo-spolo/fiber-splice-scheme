@@ -452,20 +452,11 @@ npm run backup -- --keep 30        # своя политика хранения
 ```bash
 npm test                      # валидатор, раскладка, цвета (vitest)
 npm run build                 # типы + сборка
-node e2e/flow.mjs             # объект → муфта → кабели → сварка → документ
-node e2e/cold-start.mjs       # создание с нуля, дубль номера, ручная сварка
-node e2e/share.mjs            # фото, метки, публичная ссылка, доступ к файлам
-node e2e/share-scope.mjs      # ссылка на объект и на муфту, границы доступа
-node e2e/copy-link.mjs        # «Копировать» на HTTP-адресе, без Clipboard API
-node e2e/guest-edit.mjs       # гостевая правка: имя, изменения, история, возврат
-node e2e/fiber-label.mjs      # подпись волокна: редактор, история, PDF
-node e2e/trace.mjs            # трасса волокна: выбор жилы, маршрут, концы
-node e2e/pdf-coordinates.mjs  # координаты и история в печати и в PDF
-node e2e/coordinates.mjs      # ввод координат одной строкой
+node e2e/flow.mjs             # один сценарий; все одиннадцать — в e2e/README.md
 ```
 
-E2E-скрипты берут адрес из `BASE_URL` (по умолчанию `http://localhost:3000`),
-пароль — из `AUTH_PASSWORD`, каталог скриншотов — из `SHOTS_DIR`. Пароль и адрес
+Сценарии берут адрес из `BASE_URL` (по умолчанию `http://127.0.0.1:3100`),
+пароль — из `AUTH_PASSWORD`, каталог снимков — из `SHOTS_DIR`. Пароль и адрес
 в коде не зашиты:
 
 ```bash
