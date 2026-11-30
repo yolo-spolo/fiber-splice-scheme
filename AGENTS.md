@@ -23,6 +23,14 @@ Prisma/PostgreSQL. Подробности — `README.md`, правила про
 `npx vitest run <файл>` по изменённому. Лог упавшего прогона читать только как
 `gh run view --log-failed`, а не целиком. Подробности — `docs/agents/ci.md`.
 
+### Выкладка
+
+`npm run deploy` — единственный способ выложить: собирает в `.next-build` при
+работающем сайте, меняет каталоги, перезапускает `fiber` и проверяет `/login`,
+при неудаче откатывается сам. Вручную `npm run build` на сервере не запускать:
+он пишет в `.next` работающего сайта. Слова: **релиз** (тег и GitHub Release) и
+**выкладка** (доставка на сервер) — разные события, см. `GLOSSARY.md`.
+
 ### Issue tracker
 
 Задачи и спеки живут в GitHub Issues репозитория `yolo-spolo/fiber-splice-scheme`, через CLI `gh`. См. `docs/agents/issue-tracker.md`.
