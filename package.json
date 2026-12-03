@@ -20,6 +20,8 @@
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
+    "e2e:seed": "tsx --env-file-if-exists=.env scripts/e2e-data.ts",
+    "e2e:clean": "tsx --env-file-if-exists=.env scripts/e2e-data.ts --clean",
     "auth:reset": "tsx --env-file-if-exists=.env scripts/reset-password.ts",
     "backup": "node scripts/backup.mjs",
     "deploy": "node scripts/deploy.mjs",

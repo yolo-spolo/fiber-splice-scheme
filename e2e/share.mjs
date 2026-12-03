@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, SHOTS as OUT } from "./env.mjs";
+import { BASE, readPassword, SHOTS as OUT, testClosure } from "./env.mjs";
 const PASSWORD = readPassword();
 
 await mkdir(OUT, { recursive: true });
@@ -29,11 +29,8 @@ page.on("pageerror", (e) => errors.push(String(e)));
 
 await signIn(page, BASE, PASSWORD);
 
-await page.click("text=ЖК «Северный», корпус 3");
-await page.waitForURL(/\/projects\//);
-await page.click("text=№12");
-await page.waitForURL(/\/closures\//);
-const closureId = page.url().match(/closures\/([a-z0-9]+)/)[1];
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+const { closureId } = await testClosure(page, BASE);
 
 console.log("→ загрузка фото");
 await page.goto(`${BASE}/closures/${closureId}/photos`);

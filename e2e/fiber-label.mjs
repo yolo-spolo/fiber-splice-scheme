@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testClosure } from "./env.mjs";
 const password = readPassword();
 const LABEL = "Абонент: кв. 42, Петров";
 
@@ -28,7 +28,8 @@ if (await page.locator('input[name="repeat"]').count()) {
 await page.click('button[type="submit"]');
 await page.waitForLoadState("networkidle");
 
-const { closureHref } = await seedProject(page, BASE);
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+const { closureHref } = await testClosure(page, BASE);
 
 await page.goto(`${BASE}${closureHref}/splice`);
 await page.waitForLoadState("networkidle");

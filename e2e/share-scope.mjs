@@ -4,7 +4,7 @@
 import { chromium } from "playwright";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testProject } from "./env.mjs";
 const password = readPassword();
 
 const browser = await chromium.launch();
@@ -26,7 +26,8 @@ await page.click('button[type="submit"]');
 await page.waitForLoadState("networkidle");
 
 // Объект с несколькими муфтами: на нём и проверим обе области ссылки.
-const { projectHref } = await seedProject(page, BASE);
+// Ссылки носят автора, поэтому объект — свой, с префиксом ТЕСТ.
+const { projectHref } = await testProject(page, BASE);
 const projectId = projectHref.split("/").pop();
 await page.goto(`${BASE}/projects/${projectId}/share`);
 await page.waitForLoadState("networkidle");

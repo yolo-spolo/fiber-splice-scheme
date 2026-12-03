@@ -3,7 +3,7 @@ import { signIn } from "./sign-in.mjs";
 import { mkdir } from "node:fs/promises";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, SHOTS as OUT } from "./env.mjs";
+import { BASE, readPassword, SHOTS as OUT, testClosure } from "./env.mjs";
 const PASSWORD = readPassword();
 
 await mkdir(OUT, { recursive: true });
@@ -25,18 +25,15 @@ step("вход");
 await signIn(page, BASE, PASSWORD);
 await page.screenshot({ path: `${OUT}/01-home.png`, fullPage: true });
 
-step("объект");
-await page.click("text=ЖК «Северный», корпус 3");
-await page.waitForURL(/\/projects\//);
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+step("объект и муфта сценариев");
+const { projectHref, closureHref, closureId } = await testClosure(page, BASE);
+await page.goto(`${BASE}${projectHref}`);
+await page.waitForLoadState("networkidle");
 await page.screenshot({ path: `${OUT}/02-project.png`, fullPage: true });
-
-step("муфта");
-await page.click("text=№12");
-await page.waitForURL(/\/closures\//);
+await page.goto(`${BASE}${closureHref}`);
+await page.waitForLoadState("networkidle");
 await page.screenshot({ path: `${OUT}/03-closure.png`, fullPage: true });
-
-step("редактор сварок");
-const closureId = page.url().match(/closures\/([a-z0-9]+)/)[1];
 
 step("добавление кабеля К3 на 12 волокон");
 await page.getByRole("button", { name: "Добавить кабель" }).first().click();

@@ -4,7 +4,7 @@
 import { chromium } from "playwright";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testClosure } from "./env.mjs";
 const password = readPassword();
 
 const browser = await chromium.launch();
@@ -30,7 +30,8 @@ const secure = await page.evaluate(() => window.isSecureContext);
 const hasClipboard = await page.evaluate(() => Boolean(navigator.clipboard));
 console.log(`   isSecureContext=${secure} clipboard=${hasClipboard}`);
 
-const { closureHref } = await seedProject(page, BASE);
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+const { closureHref } = await testClosure(page, BASE);
 
 await page.goto(`${BASE}${closureHref}/share`);
 await page.waitForLoadState("networkidle");

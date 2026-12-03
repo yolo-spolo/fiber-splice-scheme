@@ -57,3 +57,55 @@ export async function seedProject(page, base, projectName = "ЖК «Северн
 
   return { projectHref, closureHref };
 }
+
+/**
+ * Объект сценариев и его муфта — записи с префиксом `ТЕСТ`.
+ *
+ * Правило `AGENTS.md`: на живом сервере создаём и удаляем только записи с
+ * этим префиксом. Пишущие сценарии ходят сюда, а `seedProject()` выше остаётся
+ * для читающих (`trace.mjs`): демо-объект на рабочем сервере — настоящая
+ * работа заказчика.
+ *
+ * Заводит данные `npm run e2e:seed`; здесь только поиск. Нет записи — ошибка
+ * с подсказкой, а не молчаливая работа с чужим объектом.
+ */
+export const TEST_PREFIX = "ТЕСТ";
+
+export async function testProject(page, base) {
+  await page.goto(base);
+  await page.waitForLoadState("networkidle");
+
+  const link = page.locator('a[href^="/projects/"]', { hasText: TEST_PREFIX }).first();
+  const projectHref = (await link.count()) > 0 ? await link.getAttribute("href") : null;
+  if (!projectHref) {
+    throw new Error(`Нет объекта с префиксом «${TEST_PREFIX}» — запустите npm run e2e:seed`);
+  }
+
+  await page.goto(`${base}${projectHref}`);
+  await page.waitForLoadState("networkidle");
+  return { projectHref };
+}
+
+/**
+ * Муфта сценариев — первая муфта объекта `ТЕСТ`.
+ *
+ * Номер сверяем по тексту карточки: у муфты с адресом заголовок — адрес, а
+ * номер стоит рядом. Префикс проверяем ещё раз здесь, чтобы ошибка в разметке
+ * списка не превратила сценарий в запись в чужую муфту.
+ */
+export async function testClosure(page, base) {
+  const { projectHref } = await testProject(page, base);
+  const cards = page.locator('a[href^="/closures/"]');
+  if ((await cards.count()) === 0) {
+    throw new Error(`В объекте «${TEST_PREFIX}» нет муфт — запустите npm run e2e:seed`);
+  }
+
+  const first = cards.first();
+  const closureHref = await first.getAttribute("href");
+  const cardText = (await first.innerText()).replace(/\s+/g, " ");
+  if (!new RegExp(`№\\s*${TEST_PREFIX}`).test(cardText)) {
+    throw new Error(`Первая муфта объекта без префикса «${TEST_PREFIX}»: ${cardText.slice(0, 80)}`);
+  }
+
+  return { projectHref, closureHref, closureId: String(closureHref).split("/").pop() };
+}

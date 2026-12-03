@@ -19,7 +19,9 @@ const stamp = Date.now().toString().slice(-5);
 console.log("→ новый объект");
 await page.getByRole("button", { name: "Новый объект" }).click();
 let dialog = page.getByRole("dialog");
-await dialog.locator('input[name="name"]').fill(`Тестовый объект ${stamp}`);
+// Префикс ТЕСТ — правило AGENTS.md: на живом сервере такие записи можно
+// заводить и убирать. `npm run e2e:clean` удаляет их все разом.
+await dialog.locator('input[name="name"]').fill(`ТЕСТ объект ${stamp}`);
 await dialog.locator('input[name="customer"]').fill("ООО «Проверка»");
 await dialog.getByRole("button", { name: "Создать объект" }).click();
 await page.waitForURL(/\/projects\//);
@@ -74,11 +76,14 @@ await page.waitForTimeout(1800);
 const spliceRows = await page.locator("ul li:has-text('↔')").count();
 console.log(`   сварок: ${spliceRows}`);
 
-console.log("→ повторная сварка того же волокна блокируется");
+console.log("→ сваренное волокно не сваривается второй раз");
+// Клик по сваренной жиле не выбирает её для сварки, а открывает подпись:
+// вторая сварка того же волокна запрещена, но подписать абонента нужно.
 await page.locator("button[title*='К1 М1 В1']").click();
 await page.waitForTimeout(600);
-const blocked = await page.locator("text=уже сварено").count();
-console.log(`   сообщение об ошибке: ${blocked > 0 ? "есть" : "НЕТ"}`);
+const repeatRows = await page.locator("ul li:has-text('↔')").count();
+const opensLabel = await page.locator("text=Сварено").count();
+console.log(`   сварок: ${repeatRows}, панель подписи: ${opensLabel > 0 ? "да" : "НЕТ"}`);
 
 console.log("→ проверка показывает незавершённость");
 await page.goto(`${BASE}/closures/${closureId}/check`);
