@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testClosure } from "./env.mjs";
 const password = readPassword();
 const COORD_RE = /\d{2,3}\.\d+,\s*-?\d{2,3}\.\d+/;
 
@@ -38,10 +38,11 @@ async function signIn(page) {
   await page.waitForLoadState("networkidle");
 }
 
-// Муфта с координатами — та, что правили на этапе 1.
+// Муфта с координатами — та, что правили на этапе 1. Только префикс ТЕСТ:
+// иначе проверка молча прошла бы на координатах заказчика.
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await signIn(page);
-const { projectHref, closureHref } = await seedProject(page, BASE);
+const { projectHref, closureHref } = await testClosure(page, BASE);
 
 // 1. Документ муфты.
 await page.goto(`${BASE}${closureHref}/print`);

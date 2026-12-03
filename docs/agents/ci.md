@@ -30,7 +30,8 @@ setup:check` **обязан** на нём упасть. Прошёл — зна�
 
 1. `cold-start` — на пустой базе, проходит мастер первого запуска;
 2. `npm run db:seed` — данные для остальных;
-3. `flow`, `share`, `coordinates`, `copy-link`, `share-scope`, `guest-edit`,
+3. `npm run e2e:seed` — объект с префиксом `ТЕСТ`, в который пишут сценарии;
+4. `flow`, `share`, `coordinates`, `copy-link`, `share-scope`, `guest-edit`,
    `fiber-label`, `pdf-coordinates`, `trace`, `mobile-ui`.
 
 Сценарии идут последовательно: у них одна база, и каждый следующий видит

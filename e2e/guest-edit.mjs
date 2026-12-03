@@ -4,7 +4,7 @@
 import { chromium } from "playwright";
 
 // Адрес, пароль и каталог снимков — из e2e/env.mjs: в CI .env нет.
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testClosure } from "./env.mjs";
 const password = readPassword();
 
 const browser = await chromium.launch();
@@ -30,7 +30,8 @@ if (await owner.locator('input[name="repeat"]').count()) {
 await owner.click('button[type="submit"]');
 await owner.waitForLoadState("networkidle");
 
-const { closureHref } = await seedProject(owner, BASE);
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+const { closureHref } = await testClosure(owner, BASE);
 
 await owner.goto(`${BASE}${closureHref}/share`);
 await owner.waitForLoadState("networkidle");

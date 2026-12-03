@@ -9,7 +9,7 @@
 // Запуск: BASE_URL=http://127.0.0.1:3100 /opt/node/bin/node e2e/mobile-ui.mjs
 import { chromium } from "playwright";
 
-import { BASE, readPassword, seedProject, SHOTS } from "./env.mjs";
+import { BASE, readPassword, SHOTS, testClosure, testProject } from "./env.mjs";
 const password = readPassword();
 
 const browser = await chromium.launch();
@@ -84,7 +84,8 @@ const phone = await browser.newContext({
 const page = await phone.newPage();
 await signIn(page);
 
-const { projectHref } = await seedProject(page, BASE);
+// Пишем только в записи с префиксом ТЕСТ: на рабочем сервере база боевая.
+const { projectHref } = await testProject(page, BASE);
 await page.goto(`${BASE}${projectHref}`);
 await page.waitForLoadState("networkidle");
 await page.getByRole("button", { name: "Добавить муфту" }).first().click();
@@ -160,7 +161,7 @@ await short.close();
 // Ссылка на муфту — тем же путём, что и в copy-link.
 await page.goto(`${BASE}${projectHref}/share`).catch(() => {});
 await page.waitForLoadState("networkidle");
-const { closureHref } = await seedProject(page, BASE);
+const { closureHref } = await testClosure(page, BASE);
 await page.goto(`${BASE}${closureHref}/share`);
 await page.waitForLoadState("networkidle");
 if (!(await page.getByRole("button", { name: "Копировать" }).count())) {

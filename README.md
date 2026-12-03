@@ -452,6 +452,7 @@ npm run backup -- --keep 30        # своя политика хранения
 ```bash
 npm test                      # валидатор, раскладка, цвета (vitest)
 npm run build                 # типы + сборка
+npm run e2e:seed              # данные сценариев — только записи ТЕСТ
 node e2e/flow.mjs             # один сценарий; все одиннадцать — в e2e/README.md
 ```
 

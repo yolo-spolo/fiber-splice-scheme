@@ -19,7 +19,9 @@ const stamp = Date.now().toString().slice(-5);
 console.log("→ новый объект");
 await page.getByRole("button", { name: "Новый объект" }).click();
 let dialog = page.getByRole("dialog");
-await dialog.locator('input[name="name"]').fill(`Тестовый объект ${stamp}`);
+// Префикс ТЕСТ — правило AGENTS.md: на живом сервере такие записи можно
+// заводить и убирать. `npm run e2e:clean` удаляет их все разом.
+await dialog.locator('input[name="name"]').fill(`ТЕСТ объект ${stamp}`);
 await dialog.locator('input[name="customer"]').fill("ООО «Проверка»");
 await dialog.getByRole("button", { name: "Создать объект" }).click();
 await page.waitForURL(/\/projects\//);
