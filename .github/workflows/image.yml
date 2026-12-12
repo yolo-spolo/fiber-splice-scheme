@@ -1,0 +1,268 @@
+name: Image
+
+# Готовый образ в GHCR: ghcr.io/yolo-spolo/fiber-splice-scheme
+#
+# Три пути:
+#   тег v0.7.0 (его ставит scripts/release.mjs) → 0.7.0, 0.7, latest;
+#   push в main                                → edge;
+#   pull_request по файлам образа              → сборка amd64 и смоук, без push.
+#
+# Манифест (то, что видят `docker pull` и `docker manifest inspect`) создаётся
+# последней джобой merge и только после зелёного смоука: упавший смоук не
+# обновляет latest и edge, поэтому установка из готового образа не ломается.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    # Образ собирается только когда меняется сам образ: иначе на каждый PR
+    # уходили бы лишние десять минут сборки Next.
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - next.config.ts
+      - package.json
+      - package-lock.json
+      - prisma/**
+      - scripts/smoke-image.sh
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Публикация в один тег не должна идти параллельно: два прогона перезаписывали
+# бы друг другу манифест. Отменять имеет смысл только PR — его сборка устаревает.
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  # Теги и состав архитектур считаются один раз: джобам build и merge они нужны
+  # одинаковые, а собрать их дважды — шанс разойтись.
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Теги и OCI-метки
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          # source, revision и version метадакшен выставляет сам из контекста
+          # (репозиторий, git sha, тег); здесь только то, чего он не знает.
+          labels: |
+            org.opencontainers.image.title=Схема сварок
+            org.opencontainers.image.description=Учёт оптических сварок в муфтах: схема, фото и документ для заказчика
+            org.opencontainers.image.licenses=MIT
+          # latest=auto (умолчание, задано явно): latest получает только
+          # стабильный тег v*, пре-релиз вида v0.8.0-rc.1 — нет. Своё правило
+          # latest вместе с этим дало бы тег дважды.
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=short,prefix=sha-
+
+      # На PR arm64 не собираем: сломанный Dockerfile видно и на одной
+      # архитектуре, а вторая нативная машина в PR — трата минут.
+      - name: Состав архитектур
+        id: matrix
+        run: |
+          amd64='{"platform":"linux/amd64","runner":"ubuntu-24.04","arch":"amd64"}'
+          arm64='{"platform":"linux/arm64","runner":"ubuntu-24.04-arm","arch":"arm64"}'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "value={\"include\":[$amd64]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value={\"include\":[$amd64,$arm64]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Каждая архитектура собирается на своей нативной машине: arm64 не через QEMU,
+  # иначе сборка Next на эмуляции идёт в разы дольше.
+  build:
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Вход в GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Публикация: каждая архитектура уходит в реестр по digest и без тегов,
+      # теги навесит merge на общий манифест.
+      - name: Сборка по digest
+        id: build
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ needs.prepare.outputs.labels }}
+          # Без provenance: аттестация добавляет в digest лишний манифест с
+          # платформой unknown/unknown, и `docker manifest inspect` показывал бы
+          # три платформы вместо двух.
+          provenance: false
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }},ignore-error=true
+
+      # PR: образ остаётся в локальном docker, его сразу проверяет смоук.
+      # Ничего не публикуется — у PR из форка и прав на пакет нет.
+      - name: Сборка локально (PR)
+        if: github.event_name == 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          tags: fiber-smoke:pr-${{ github.run_id }}
+          load: true
+          # Без provenance: docker-экспортёр (`load`) не умеет manifest list, и
+          # аттестация сделала бы из образа список манифестов.
+          provenance: false
+          labels: ${{ needs.prepare.outputs.labels }}
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }},ignore-error=true
+
+      # Смоук на PR ловит не только ошибку сборки, но и нерабочий entrypoint —
+      # до мержа, а не после.
+      - name: Смоук (PR)
+        if: github.event_name == 'pull_request'
+        run: ./scripts/smoke-image.sh "fiber-smoke:pr-${{ github.run_id }}"
+
+      - name: Digest
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: digests-${{ matrix.arch }}
+          path: /tmp/digests/*
+          retention-days: 1
+          if-no-files-found: error
+
+  # Смоук идёт до merge: manifest list — это и есть публикация. Пока он не
+  # прошёл, latest и edge указывают на прежнюю рабочую версию.
+  smoke:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: digests-amd64
+          path: /tmp/digests
+
+      - name: Вход в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Загрузка собранного образа
+        id: pull
+        run: |
+          digest_file=$(find /tmp/digests -type f -name '*' | head -1)
+          ref="${IMAGE}@sha256:$(basename "$digest_file")"
+          echo "образ: $ref"
+          docker pull "$ref"
+          echo "image=$ref" >> "$GITHUB_OUTPUT"
+
+      # Порт 18080 на раннере свободен. 3100 занят сценариями, 4325 и 5433 —
+      # боевым сайтом и dev-базой на машине разработчика.
+      - name: Смоук образа
+        run: ./scripts/smoke-image.sh "${{ steps.pull.outputs.image }}"
+        env:
+          SMOKE_PORT: "18080"
+
+      - name: Логи контейнеров
+        if: failure()
+        run: |
+          for name in $(docker ps -a --filter "name=fiber-smoke" --format '{{.Names}}'); do
+            echo "== $name"
+            docker logs "$name" 2>&1 | tail -50
+          done
+
+  merge:
+    needs: [prepare, smoke]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digests-*
+          path: /tmp/digests
+          merge-multiple: true
+
+      - name: Вход в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Манифест обеих архитектур
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do args+=("-t" "$tag"); done
+          sources=()
+          for file in /tmp/digests/*; do sources+=("$IMAGE@sha256:$(basename "$file")"); done
+          printf 'теги: %s\n' "${args[*]}"
+          printf 'источники: %s\n' "${sources[*]}"
+          docker buildx imagetools create "${args[@]}" "${sources[@]}"
+
+      - name: Проверка манифеста
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          for tag in $(printf '%s\n' "$TAGS" | head -3); do
+            echo "== $tag"
+            docker buildx imagetools inspect "$tag" --raw \
+              | jq -r '.manifests[] | "  \(.platform.os)/\(.platform.architecture)"'
+          done
+
+      - name: Итог
+        # Теги — через env, а не подстановкой выражения: их несколько строк, и
+        # подставленные прямо в скрипт они ломали его переводом строки.
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          echo "### Образ опубликован" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          for tag in $TAGS; do
+            echo "- \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+          done
