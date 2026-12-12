@@ -332,6 +332,57 @@ AUTH_PASSWORD='ваш-пароль' npm run screenshots
 
 ## 🐳 Деплой
 
+### Готовый образ
+
+Образ собирается и публикуется GitHub Actions (`.github/workflows/image.yml`)
+в GHCR — ставить из исходников и собирать Next на своей машине не нужно:
+
+```
+ghcr.io/yolo-spolo/fiber-splice-scheme
+```
+
+| Тег | Когда появляется | Зачем |
+|---|---|---|
+| `latest` | релиз, тег `v*` (`scripts/release.mjs`) | обычная установка |
+| `0.7.0`, `0.7` | тот же релиз | закрепление версии или ветки версий |
+| `edge` | push в `main` | последняя разработка, без релиза |
+| `sha-<short>` | любой прогон сборки | конкретный коммит |
+
+Платформы — `linux/amd64` и `linux/arm64` в одном манифесте: `docker pull`
+выбирает нужную сам. Перед публикацией манифеста образ поднимается на
+PostgreSQL и проверяется (`scripts/smoke-image.sh`): `/login` отвечает 200,
+`HEALTHCHECK` — healthy, процесс не root, мастер первого запуска и вход
+работают, файл в томе `/data` переживает `docker restart`. Упал смоук —
+`latest` и `edge` остаются на прежней версии.
+
+Установке нужны только `DATABASE_URL` и `APP_URL` плюс том на `/data`:
+
+| Переменная | Зачем |
+|---|---|
+| `DATABASE_URL` | PostgreSQL 16; схему контейнер накатывает сам (`prisma db push`) |
+| `APP_URL` | внешний адрес сайта: QR-коды, публичные ссылки, флаг `Secure` у куки |
+| `AUTH_SECRET` | **не обязательна**: не задана — генерируется при первом старте в `/data/secret` |
+
+Том на `/data` хранит фото муфт и сгенерированный секрет; без тома они
+пропадут вместе с контейнером. Остальные переменные (`PRISMA_DB_PUSH`,
+`DB_WAIT_SECONDS`, `UPLOAD_DIR`, `PORT`) нужны только для нестандартной
+установки.
+
+**Пакет в GHCR по умолчанию приватный**, даже когда репозиторий публичный:
+`docker pull` без логина начнёт отвечать `unauthorized`. Публичность
+включается один раз в настройках пакета:
+
+```bash
+# если токен умеет писать пакеты (classic PAT со scope write:packages)
+gh api --method PATCH /user/packages/container/fiber-splice-scheme \
+  -f visibility=public
+```
+
+Если команда отвечает `Resource not accessible by personal access token`,
+нужен шаг руками: **GitHub → Packages → fiber-splice-scheme → Package settings
+→ Danger Zone → Change visibility → Public**. Проверка — `docker pull` без
+`docker login`.
+
 ### Docker Compose + HTTPS
 
 Готовый комплект с Caddy: он сам получает TLS-сертификат, база и фото лежат в томах
