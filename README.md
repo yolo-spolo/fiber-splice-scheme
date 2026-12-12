@@ -369,19 +369,25 @@ PostgreSQL и проверяется (`scripts/smoke-image.sh`): `/login` отв
 установки.
 
 **Пакет в GHCR по умолчанию приватный**, даже когда репозиторий публичный:
-`docker pull` без логина начнёт отвечать `unauthorized`. Публичность
-включается один раз в настройках пакета:
+первый же `docker pull` без логина отвечает `unauthorized`. Публичность
+включается один раз, и это состояние пакета, а не репозитория. Проверить:
 
 ```bash
-# если токен умеет писать пакеты (classic PAT со scope write:packages)
+docker logout ghcr.io
+docker pull ghcr.io/yolo-spolo/fiber-splice-scheme:latest   # без логина
+```
+
+Если ответ `unauthorized`, включите публичность — командой, когда у токена
+есть право на пакеты (classic PAT со scope `write:packages`, `read:packages`):
+
+```bash
 gh api --method PATCH /user/packages/container/fiber-splice-scheme \
   -f visibility=public
 ```
 
-Если команда отвечает `Resource not accessible by personal access token`,
-нужен шаг руками: **GitHub → Packages → fiber-splice-scheme → Package settings
-→ Danger Zone → Change visibility → Public**. Проверка — `docker pull` без
-`docker login`.
+Fine-grained токен так не умеет и отвечает `Resource not accessible by personal
+access token` — тогда шаг руками: **GitHub → Packages → fiber-splice-scheme →
+Package settings → Danger Zone → Change visibility → Public**.
 
 ### Docker Compose + HTTPS
 
