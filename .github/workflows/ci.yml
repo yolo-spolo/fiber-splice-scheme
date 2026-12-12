@@ -53,23 +53,10 @@ jobs:
       - name: Схема БД
         run: npx prisma migrate deploy
 
-      # `--exit-code` возвращает 2, когда миграции в сумме описывают не ту
-      # схему, что в schema.prisma: значит, миграцию забыли или написали руками
-      # с ошибкой. Shadow-база нужна prisma, чтобы применить миграции в стороне.
-      - name: Миграции описывают схему
-        run: |
-          # prisma db execute, а не psql: клиент psql на раннере не гарантирован,
-          # а prisma уже стоит.
-          # Повторный прогон в одном job не должен падать на существующей базе.
-          echo 'CREATE DATABASE shadow' | npx prisma db execute --stdin || true
-          npx prisma migrate diff \
-            --from-migrations prisma/migrations \
-            --to-schema-datamodel prisma/schema.prisma \
-            --shadow-database-url 'postgresql://fiber:fiber@localhost:5432/shadow?schema=public' \
-            --exit-code
-
       # Схема изменилась, а миграции нет — упадёт здесь, а не у пользователя
-      # после обновления. База сравнения: у PR — его base, у push — прежний main.
+      # после обновления. Идёт раньше сверки схемы: при забытой миграции это
+      # сообщение по делу, а diff показал бы лишь «в миграциях есть лишнее».
+      # База сравнения: у PR — его base, у push — прежний main.
       - name: Схема меняется вместе с миграцией
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -87,6 +74,21 @@ jobs:
             exit 0
           fi
           node scripts/check-migrations.mjs "$BASE_SHA"
+
+      # `--exit-code` возвращает 2, когда миграции в сумме описывают не ту
+      # схему, что в schema.prisma: значит, миграцию забыли или написали руками
+      # с ошибкой. Shadow-база нужна prisma, чтобы применить миграции в стороне.
+      - name: Миграции описывают схему
+        run: |
+          # prisma db execute, а не psql: клиент psql на раннере не гарантирован,
+          # а prisma уже стоит.
+          # Повторный прогон в одном job не должен падать на существующей базе.
+          echo 'CREATE DATABASE shadow' | npx prisma db execute --stdin || true
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url 'postgresql://fiber:fiber@localhost:5432/shadow?schema=public' \
+            --exit-code
 
       - name: Шаблон .env должен требовать заполнения
         run: |
