@@ -132,6 +132,20 @@ step "HEALTHCHECK"
 wait_for 180 health_ok || fail "docker inspect не показал healthy"
 echo "  docker inspect: healthy"
 
+# Схему ставит entrypoint миграциями, а не db push. Пустая база в этом смоуке —
+# чистый прогон `prisma migrate deploy`: если миграции в образ не попали или
+# сломаны, здесь будет пусто.
+step "Миграции применены"
+migrations=$(docker exec "$APP" node -e '
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+prisma.$queryRaw`SELECT count(*)::int AS n FROM "_prisma_migrations" WHERE finished_at IS NOT NULL`
+  .then(([row]) => { console.log(row.n); return prisma.$disconnect(); })
+  .catch((error) => { console.error(error.message); process.exit(1); });
+')
+echo "  применённых миграций: $migrations"
+[ "${migrations:-0}" -ge 1 ] || fail "в базе нет применённых миграций"
+
 step "Процесс не root"
 configured_user=$(docker inspect --format '{{.Config.User}}' "$APP")
 # /proc/1 — сам node server.js: entrypoint заканчивается на exec.

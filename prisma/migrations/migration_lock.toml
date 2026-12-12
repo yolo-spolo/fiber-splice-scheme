@@ -1,0 +1,3 @@
+# Не редактировать вручную: файл фиксирует провайдер базы для Prisma Migrate.
+# Он лежит в git, чтобы `migrate deploy` не гадал provider по DATABASE_URL.
+provider = "postgresql"

@@ -4,7 +4,10 @@
 # 1. AUTH_SECRET: если переменная не задана снаружи, секрет генерируется один
 #    раз и лежит в томе /data/secret. Пересоздание контейнера секрет не меняет,
 #    поэтому устройства не разлогиниваются.
-# 2. Ждём базу (до ~60 с) и, если PRISMA_DB_PUSH не 0, применяем схему.
+# 2. Ждём базу (до ~60 с) и применяем миграции (scripts/db-migrate.mjs): чистая
+#    база получает все миграции, установка без истории — baseline и деплой.
+#    PRISMA_DB_PUSH=0 в прежних установках отключал db push; теперь значит
+#    «не трогать схему» и поддерживается как синоним PRISMA_MIGRATE=0.
 # 3. exec node server.js — SIGTERM от `docker stop` доходит до приложения.
 set -eu
 
@@ -34,7 +37,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
-# Ждём базу: prisma db push на неготовой базе падает вместо ожидания.
+# Ждём базу: migrate deploy на неготовой базе падает вместо ожидания.
 waited=0
 until node -e '
 const url = new URL(process.env.DATABASE_URL);
@@ -56,12 +59,12 @@ socket.on("error", () => process.exit(1));
 done
 echo "entrypoint: база доступна (${waited}с)"
 
-if [ "${PRISMA_DB_PUSH:-1}" != "0" ]; then
-  echo "entrypoint: prisma db push"
-  # Прямой вызов CLI: node_modules/.bin в образ не копируется, npx не нужен.
-  node node_modules/prisma/build/index.js db push --skip-generate
+MIGRATE="${PRISMA_MIGRATE:-${PRISMA_DB_PUSH:-1}}"
+if [ "$MIGRATE" != "0" ]; then
+  echo "entrypoint: prisma migrate deploy"
+  node scripts/db-migrate.mjs
 else
-  echo "entrypoint: prisma db push пропущен (PRISMA_DB_PUSH=0)"
+  echo "entrypoint: миграции пропущены (PRISMA_MIGRATE=0)"
 fi
 
 exec node server.js

@@ -58,6 +58,90 @@ curl -s -o /dev/null -w '%{http_code}\n' http://fiber.quota.ovh:4325/login   # 2
 systemctl start fiber-backup.service && tail -n 20 /var/log/fiber-backup.log
 ```
 
+## Переход боевой установки на миграции
+
+С версии, где в образе есть `prisma/migrations/`, схема применяется
+`prisma migrate deploy`, а не `db push`. Существующая база таблицы уже имеет, но
+истории миграций в ней нет; контейнер сам пометит базовую миграцию `0_init`
+применённой (`scripts/db-migrate.mjs`) и дальше будет применять только новые.
+Отдельного шага вручную **не нужно** — но переход всё равно делается осознанно,
+и порядок ниже выполняется владельцем в отдельном окне.
+
+### Точка отката
+
+Откат — это прежний образ и бэкап, снятый непосредственно перед переходом:
+
+| Что | Где |
+|---|---|
+| Дамп базы | `/root/backups/fiber/db-<дата>.sql.gz` (таймер 03:40) или свежий `npm run backup` |
+| Фото и `AUTH_SECRET` | тот же набор `scripts/backup.mjs` архивирует том `appdata` |
+| Прежний образ | `IMAGE_TAG=0.8.0` (или другой прежний тег) в `.env` |
+
+Таблицу `_prisma_migrations` создаёт сам Prisma — это единственное изменение
+схемы при переходе. Старому образу (`db push`) она не мешает: `db push`
+добавляет недостающее и не трогает лишние таблицы. Поэтому откат на 0.8.0
+работает и после того, как база побывала под `migrate deploy`.
+
+### Порядок
+
+```bash
+cd /root/fiber
+
+# 1. Бэкап: дамп + том appdata. Без него дальше не идти.
+npm run backup
+ls -lt /root/backups/fiber | head -5
+
+# 2. Записать прежний тег: это откат.
+grep '^IMAGE_TAG=' .env || echo 'IMAGE_TAG=0.8.0' >> .env
+cp .env /root/backup-migration/env.pre-migrations
+
+# 3. Подтянуть образ с миграциями и пересоздать приложение.
+IMAGE_TAG=<новая версия> docker compose pull
+IMAGE_TAG=<новая версия> docker compose up -d
+
+# 4. Убедиться, что миграции применились, а не упали.
+docker compose logs app | grep -E 'db-migrate|migrate|entrypoint'
+docker compose exec -T db sh -c \
+  'PGPASSWORD=$(cat /secret/password) psql -U fiber -d fiber' \
+  -c 'select migration_name, finished_at is not null as done from _prisma_migrations;'
+
+# 5. Сайт отвечает, счётчики на месте.
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4325/login   # 200
+docker compose exec -T db sh -c \
+  'PGPASSWORD=$(cat /secret/password) psql -U fiber -d fiber' -c "
+  select (select count(*) from \"Project\") as projects,
+         (select count(*) from \"Closure\") as closures,
+         (select count(*) from \"Cable\")   as cables,
+         (select count(*) from \"Fiber\")   as fibers,
+         (select count(*) from \"Splice\")  as splices,
+         (select count(*) from \"Photo\")   as photos;"
+```
+
+Ожидаемо: в логе `db-migrate: схема уже есть, истории миграций нет — помечаю
+0_init применённой` (один раз), в `_prisma_migrations` строка `0_init` с
+`done = t`, `/login` → 200, счётчики 6 / 23 / 55 / 464 / 125 / 28.
+
+### Откат
+
+```bash
+cd /root/fiber
+IMAGE_TAG=0.8.0 docker compose up -d            # прежний образ на прежнюю базу
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4325/login   # 200
+```
+
+Если базу успела испортить неудачная миграция (данные пропали, схема не та),
+восстанавливается дамп из шага 1 — так же, как в README «Бэкап и
+восстановление»: `docker compose stop app`, `psql < dump.sql`, `up -d`.
+
+### Чего при переходе не делать
+
+- **`prisma migrate dev`** — он сбрасывает базу, если история разошлась, и
+  спрашивает подтверждение в терминале. На боевой базе ему места нет.
+- **`prisma migrate reset`** — стирает базу целиком.
+- **`PRISMA_MIGRATE=0` надолго** — приложение поднимется, но схема останется
+  прежней, и новый код упадёт на несуществующем столбце. Эта переменная — для
+  разовой диагностики, не для постоянной работы.
+
 ## Прежняя установка без Docker
 
 `deploy/fiber.service` — образец установки по README

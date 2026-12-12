@@ -34,7 +34,11 @@ jobs:
       APP_URL: http://localhost:3000
 
     steps:
+      # Полная история нужна проверке «схема без миграции»: она считает diff
+      # от точки ветвления, а не от одного коммита.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -44,8 +48,47 @@ jobs:
       - name: Установка зависимостей
         run: npm ci
 
+      # Схема ставится миграциями — той же командой, что и в образе. Первый
+      # прогон на пустой базе заодно доказывает, что миграции самодостаточны.
       - name: Схема БД
-        run: npx prisma db push
+        run: npx prisma migrate deploy
+
+      # Схема изменилась, а миграции нет — упадёт здесь, а не у пользователя
+      # после обновления. Идёт раньше сверки схемы: при забытой миграции это
+      # сообщение по делу, а diff показал бы лишь «в миграциях есть лишнее».
+      # База сравнения: у PR — его base, у push — прежний main.
+      - name: Схема меняется вместе с миграцией
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # У PR база — свежая ветка назначения, а не её состояние на момент
+          # открытия PR: иначе в diff попали бы чужие коммиты.
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+            node scripts/check-migrations.mjs "origin/$BASE_REF"
+            exit 0
+          fi
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "нет базы сравнения — шаг пропущен"
+            exit 0
+          fi
+          node scripts/check-migrations.mjs "$BASE_SHA"
+
+      # `--exit-code` возвращает 2, когда миграции в сумме описывают не ту
+      # схему, что в schema.prisma: значит, миграцию забыли или написали руками
+      # с ошибкой. Shadow-база нужна prisma, чтобы применить миграции в стороне.
+      - name: Миграции описывают схему
+        run: |
+          # prisma db execute, а не psql: клиент psql на раннере не гарантирован,
+          # а prisma уже стоит.
+          # Повторный прогон в одном job не должен падать на существующей базе.
+          echo 'CREATE DATABASE shadow' | npx prisma db execute --stdin || true
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url 'postgresql://fiber:fiber@localhost:5432/shadow?schema=public' \
+            --exit-code
 
       - name: Шаблон .env должен требовать заполнения
         run: |
@@ -108,7 +151,7 @@ jobs:
         run: npm ci
 
       - name: Схема БД
-        run: npx prisma db push
+        run: npx prisma migrate deploy
 
       # pdftotext нужен двум сценариям: они проверяют текст готового PDF.
       - name: Системные утилиты
