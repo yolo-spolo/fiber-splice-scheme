@@ -96,4 +96,4 @@ if (problems.length > 0) {
 }
 
 console.log("✓ .env заполнен: обязательные переменные заданы, значения не из шаблона.");
-console.log("  Дальше: docker compose up -d && npx prisma db push && npm run dev");
+console.log("  Дальше: docker compose -f docker-compose.dev.yml up -d && npx prisma db push && npm run dev");

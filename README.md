@@ -286,7 +286,7 @@ npm run setup:check
 ### 🗄️ База и первый запуск
 
 ```bash
-docker compose up -d          # PostgreSQL на localhost:5433
+docker compose -f docker-compose.dev.yml up -d   # PostgreSQL на localhost:5433
 npx prisma db push            # схема
 npm run db:seed               # демо-объект и муфта (необязательно)
 npm run dev
@@ -348,6 +348,37 @@ docker compose up -d --build
 забыть домен или секрет не получится. Пароль задаётся при первом открытии
 приложения. Миграции применяются автоматически при старте контейнера
 (`prisma db push`).
+
+### Образ приложения
+
+`Dockerfile` собирает тонкий образ на `node:22-alpine` в режиме Next
+`standalone`: в него входят только прослеженные зависимости, CLI Prisma (для
+`db push`) и `sharp`, без devDependencies. Приложение работает не от root
+(пользователь `node`, uid 1000), фото и сгенерированный секрет лежат в томе
+`/data`.
+
+```bash
+docker build -t fiber-splice-scheme .
+```
+
+Что делает старт контейнера (`docker/entrypoint.sh`):
+
+| Шаг | Поведение |
+|---|---|
+| `AUTH_SECRET` | задан снаружи — используется он; не задан — генерируется при первом старте в `/data/secret` (chmod 600) и переживает пересоздание контейнера, поэтому устройства не разлогиниваются |
+| Ожидание базы | до 60 с (`DB_WAIT_SECONDS`) по хосту и порту из `DATABASE_URL` |
+| Схема | `prisma db push --skip-generate`; `PRISMA_DB_PUSH=0` отключает шаг |
+| Запуск | `exec node server.js`, поэтому `docker stop` завершает контейнер за доли секунды |
+
+`HEALTHCHECK` опрашивает `/login` (200). После первого запуска `/login` отдаёт
+страницу входа, до него — редирект на мастер (`/setup`), и оба случая дают 200;
+без `AUTH_SECRET` middleware ответил бы 503.
+
+Сброс пароля работает и в контейнере — тот же скрипт, что и `npm run auth:reset`:
+
+```bash
+docker exec -it <контейнер> node scripts/reset-password.mjs
+```
 
 ### Systemd без Docker
 
