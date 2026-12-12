@@ -1,0 +1,13 @@
+[Unit]
+Description=Fiber splice: оповестить о падении службы
+Documentation=https://github.com/yolo-spolo/fiber-splice-scheme/blob/main/docs/agents/ops.md
+# Запускается systemd по OnFailure=fiber-alert.service из fiber.service, когда
+# та исчерпала StartLimitBurst и окончательно легла.
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/fiber
+# Токен GitHub — в /root/.github-token (chmod 600), не в юните и не в git.
+ExecStart=/usr/local/bin/node scripts/alert.mjs
+StandardOutput=append:/var/log/fiber-alert.log
+StandardError=append:/var/log/fiber-alert.log
