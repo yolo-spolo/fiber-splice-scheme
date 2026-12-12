@@ -108,7 +108,7 @@ IMAGE_TAG=<версия> docker compose pull && IMAGE_TAG=<версия> docker 
 **`npm run deploy` на этой машине больше не выкладка**: он собирает `.next` из
 исходников и перезапускает systemd-юнит `fiber`, который теперь остановлен, —
 юнит заберёт порт 4325 у compose-приложения. Скрипт годится только для
-установки без Docker (образец `deploy/fiber.service`, ADR
+запасного варианта без Docker (образец `deploy/fiber.service`, ADR
 `docs/adr/0001-deploy-by-directory-swap.md`).
 
 ### Задачи и домен
