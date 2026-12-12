@@ -136,6 +136,9 @@ jobs:
           platforms: ${{ matrix.platform }}
           tags: fiber-smoke:pr-${{ github.run_id }}
           load: true
+          # Без provenance: docker-экспортёр (`load`) не умеет manifest list, и
+          # аттестация сделала бы из образа список манифестов.
+          provenance: false
           labels: ${{ needs.prepare.outputs.labels }}
           cache-from: type=gha,scope=image-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }},ignore-error=true
