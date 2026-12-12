@@ -15,6 +15,7 @@ model Project {
   address   String?
   contract  String?
   notes     String?
+  guardProof String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   closures  Closure[]
@@ -44,6 +45,7 @@ model Closure {
   lat       Float?
   lng       Float?
   notes     String?
+  guardProof String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
@@ -88,6 +90,7 @@ model Cassette {
   capacity  Int       @default(12)
   label     String?
   notes     String?
+  guardProof String?
   createdAt DateTime  @default(now())
 
   splices   Splice[]
