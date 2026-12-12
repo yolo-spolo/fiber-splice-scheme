@@ -153,7 +153,18 @@ function restartService() {
 /** Обмен каталогов: боевой .next уходит в .next-prev, собранный встаёт на его место. */
 function swapIn() {
   if (existsSync(PREV_DIR)) rmSync(PREV_DIR, { recursive: true, force: true });
-  if (existsSync(LIVE_DIR)) renameSync(LIVE_DIR, PREV_DIR);
+  if (existsSync(LIVE_DIR)) {
+    // Откат имеет смысл только на боевую сборку. Если в .next артефакты
+    // разработки (BUILD_ID нет), класть их в .next-prev — значит обещать
+    // откат, который не запустится: ровно так 2026-12-12 аварийный слот
+    // оказался занят dev-каталогом.
+    if (existsSync(path.join(LIVE_DIR, "BUILD_ID"))) {
+      renameSync(LIVE_DIR, PREV_DIR);
+    } else {
+      rmSync(LIVE_DIR, { recursive: true, force: true });
+      console.log("  боевой .next без BUILD_ID (артефакты разработки) — в .next-prev не сохранён");
+    }
+  }
   renameSync(BUILD_DIR, LIVE_DIR);
 }
 
@@ -365,6 +376,12 @@ async function rollback() {
   step("Откат на предыдущую сборку");
   if (!existsSync(PREV_DIR)) {
     fail("Нет .next-prev — откатываться некуда", "Первая выкладка этим скриптом ещё не сделана.");
+  }
+  if (!existsSync(path.join(PREV_DIR, "BUILD_ID"))) {
+    fail(
+      "В .next-prev нет боевой сборки (BUILD_ID отсутствует) — откат не поднимется",
+      "Это артефакты next dev. Соберите и выложите заново: npm run deploy.",
+    );
   }
   swapBack();
   restartService();
