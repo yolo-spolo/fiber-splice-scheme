@@ -3,7 +3,10 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [семантическое версионирование](https://semver.org/lang/ru/).
 
-## [Не выпущено]
+## [0.8.0] — 2026-12-12
+
+Выпуск про установку без возни: приложение ставится одной командой из готового
+образа, а сам образ стал тонким и собирается сразу под две архитектуры.
 
 ### Добавлено
 
@@ -21,8 +24,8 @@
 - **Готовый образ в GHCR.** `.github/workflows/image.yml` собирает
   `ghcr.io/yolo-spolo/fiber-splice-scheme` под `linux/amd64` и `linux/arm64`
   (каждая архитектура — на своей нативной машине, без QEMU) и склеивает
-  манифест после проверки. Теги: `v0.7.0` → `0.7.0`, `0.7`, `latest`; push в
-  `main` → `edge`; любой прогон → `sha-<short>`. На PR по файлам образа
+  манифест после проверки. Теги: с тега `vX.Y.Z` → `X.Y.Z`, `X.Y`, `latest`;
+  push в `main` → `edge`; любой прогон → `sha-<short>`. На PR по файлам образа
   собирается amd64 без публикации — сломанный `Dockerfile` видно до мержа,
   чего раньше не проверял никто.
 - **Смоук образа до публикации.** `scripts/smoke-image.sh` поднимает
@@ -531,6 +534,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now fiber-backup.timer
   ключей API, загружается только по нажатию.
 - **Мобильная версия:** без переполнения от 320 px, блокировка масштабирования.
 
+[0.8.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.7.0...v0.8.0
 [0.3.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/yolo-spolo/fiber-splice-scheme/releases/tag/v0.1.0
