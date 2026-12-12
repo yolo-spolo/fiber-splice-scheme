@@ -2,6 +2,17 @@
 Description=Fiber splice web app
 After=network.target docker.service
 Requires=docker.service
+# Служба не должна молотить перезапусками сутки напролёт. 2026-12-03 dev-сервер
+# затёр .next, и `next start` падал на каждом старте: 2300 перезапусков за
+# четыре часа, никто не заметил. Пять попыток за пять минут — и служба остаётся
+# в явно сломанном состоянии (`systemctl status fiber` → failed), а не в
+# `activating (auto-restart)`.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+# Упёрлись в лимит — зовём оповещение. Срабатывает только на окончательный
+# отказ, а не на каждый перезапуск, поэтому задача в GitHub заводится одна.
+# Почему GitHub Issues, а не почта или Telegram, — scripts/alert.mjs.
+OnFailure=fiber-alert.service
 
 [Service]
 Type=simple

@@ -22,13 +22,15 @@
  *
  * Зависимости. `npm ci` стирает `node_modules`, из которого читает работающий
  * сервер, — во время установки сайт сломается сильнее, чем от перезапуска.
- * Поэтому при изменившемся package-lock.json скрипт отказывается работать и
- * просит обновить зависимости вручную.
+ * Поэтому при изменившемся наборе зависимостей скрипт отказывается работать и
+ * просит обновить их вручную. Сверяется набор пакетов, а не весь
+ * package-lock.json: смена его поля `version` на релизе — не повод для простоя
+ * (`scripts/lib/deps-fingerprint.mjs`).
  */
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { depsFingerprint } from "./lib/deps-fingerprint.mjs";
 
 const ROOT = process.cwd();
 const SERVICE = process.env.FIBER_SERVICE ?? "fiber";
@@ -112,8 +114,18 @@ function readState() {
   }
 }
 
-function lockHash() {
-  return createHash("sha256").update(readFileSync(LOCK)).digest("hex").slice(0, 16);
+/** Отпечаток зависимостей: что стоит в node_modules, без поля version проекта. */
+function depsHash(lockText = readFileSync(LOCK, "utf8")) {
+  return depsFingerprint(lockText);
+}
+
+/** package-lock.json из коммита, который сейчас выложен: нужен для старых записей. */
+function deployedLock(commit) {
+  try {
+    return capture("git", ["show", `${commit}:package-lock.json`]);
+  } catch {
+    return null;
+  }
 }
 
 /** Ждём, пока сайт ответит 200. Возвращает { ok, status }. */
@@ -195,15 +207,42 @@ function checkPreconditions() {
   console.log(`  коммит ${head.slice(0, 7)}`);
 
   const previous = readState();
-  const hash = lockHash();
-  if (previous && previous.lockHash !== hash) {
-    fail(
-      "Изменился package-lock.json — сначала обновите зависимости",
-      `systemctl stop ${SERVICE}\n  npm ci\n  systemctl start ${SERVICE}\n  Затем повторите выкладку.`,
-    );
+  const deps = depsHash();
+  if (!deps) {
+    fail("Не удалось прочитать package-lock.json", "Файл повреждён: git checkout -- package-lock.json");
+  }
+  if (previous) {
+    const deployed = deployedDepsHash(previous);
+    if (deployed && deployed !== deps) {
+      fail(
+        "Изменились зависимости — сначала обновите node_modules",
+        `systemctl stop ${SERVICE}\n  npm ci\n  systemctl start ${SERVICE}\n  Затем повторите выкладку.`,
+      );
+    }
+    if (!deployed) {
+      fail(
+        "Не с чем сравнить зависимости: в .deploy-state.json нет отпечатка, а сборка того коммита недоступна",
+        "Сверьте зависимости вручную (npm ci при простое), затем повторите выкладку.",
+      );
+    }
   }
   console.log("  зависимости не менялись");
-  return { head, previous };
+  return { head, previous, deps };
+}
+
+/**
+ * Отпечаток зависимостей для уже выложенной сборки.
+ *
+ * Новые записи хранят `depsHash` — его и берём. Старые (`lockHash`, sha256
+ * всего файла) отпечатка не содержат, поэтому он считается заново по
+ * `package-lock.json` из коммита этой выкладки: так проверка работает и на
+ * переходе через границу формата, а не только после первой новой выкладки.
+ */
+function deployedDepsHash(state) {
+  if (state?.depsHash) return state.depsHash;
+  if (!state?.commit) return null;
+  const lock = deployedLock(state.commit);
+  return lock ? depsHash(lock) : null;
 }
 
 /**
@@ -242,7 +281,7 @@ function checkSchema() {
 // --- команды ---------------------------------------------------------------
 
 async function deploy() {
-  const { head, previous } = checkPreconditions();
+  const { head, previous, deps } = checkPreconditions();
   checkSchema();
 
   step("Сборка в .next-build");
@@ -302,7 +341,7 @@ async function deploy() {
       {
         commit: head,
         deployedAt: new Date().toISOString(),
-        lockHash: lockHash(),
+        depsHash: deps,
         previousCommit: previous?.commit ?? null,
       },
       null,
@@ -311,6 +350,15 @@ async function deploy() {
   );
   console.log(`\n✓ Выложено: ${head.slice(0, 7)} — ${HEALTH_URL} отвечает 200`);
   console.log(`  откат: npm run deploy -- --rollback`);
+
+  // Сайт поднялся — закрываем задачу «сайт лежит», если её открыло падение
+  // (deploy/fiber-alert.service). Ошибка оповещения выкладку не отменяет:
+  // сайт уже отвечает, и это важнее.
+  try {
+    run("node", ["scripts/alert.mjs", "--resolve"]);
+  } catch {
+    console.log("  (оповещение о падении закрыть не удалось — не критично)");
+  }
 }
 
 async function rollback() {
