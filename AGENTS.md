@@ -6,10 +6,21 @@ Prisma/PostgreSQL. Подробности — `README.md`, история вер
 
 ## Боевые данные
 
-Боевой сайт и его база заданы в `.env` (`APP_URL`, `DATABASE_URL`); файл в
+Боевой сайт — это compose-установка в `/root/fiber` на
+**http://fiber.quota.ovh:4325**. Адрес задан в `.env` (`APP_URL`); файл в
 `.gitignore`. Если `APP_URL` указывает не на localhost, база боевая: там
-настоящие работы заказчика, а не демо. База — в контейнере `fiber-db`:
-`docker exec fiber-db psql -U fiber -d fiber`.
+настоящие работы заказчика, а не демо. База — контейнер
+`fiber-splice-scheme-db-1` (том `fiber-splice-scheme_pgdata`), фото — том
+`fiber-splice-scheme_appdata`:
+
+```bash
+docker compose exec db sh -c 'PGPASSWORD=$(cat /secret/password) psql -U fiber -d fiber'
+```
+
+Старый systemd-юнит `fiber` и контейнер `fiber-db` остановлены и оставлены как
+откат. Бэкап-таймер смотрит на compose-базу (`BACKUP_DB_CONTAINER` в юните
+`fiber-backup`). Как остановить, посмотреть логи и откатиться —
+`docs/agents/ops.md`.
 
 | Правило | Почему |
 |---|---|
@@ -23,15 +34,19 @@ Prisma/PostgreSQL. Подробности — `README.md`, история вер
 Dev-база поднимается файлом `docker-compose.dev.yml`:
 `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL на 5433).
 Корневой `compose.yaml` — пользовательская установка из готового образа
-(`docker compose up -d` поднимает приложение на 3000), поэтому в репозитории
-всегда указывайте `-f docker-compose.dev.yml`: без него поднимется не dev-база.
+(`docker compose up -d` поднимает приложение на 3000). На этой машине именно
+он и работает боевым, поэтому dev-базу поднимайте только с
+`-f docker-compose.dev.yml` и не переопределяйте `APP_PORT`/`DATABASE_URL`
+боевого `.env`. Машинный `docker-compose.override.yml` (публикует базу compose
+на 127.0.0.1:5433 для инструментов хоста) в git не идёт.
 
 **`next dev` в боевом каталоге не запускать.** 2026-12-03 так затёрли `.next`
 артефактами разработки, и служба четыре часа падала в цикле перезапусков
 («Could not find a production build»). Теперь `next.config.ts` уводит режим
 разработки в `.next-dev` по фазе Next, но каталог тот же — сайт при этом всё
 равно отвечает сборкой, а не тем, что вы правите. Сценарии — на 3100 через
-`npm run dev`, боевой сайт — только через `npm run deploy`.
+`npm run dev`, боевой сайт — только через `docker compose up -d`
+(см. «Выкладка» ниже).
 
 ## Внешний вид, который нельзя ломать
 
@@ -78,11 +93,21 @@ Dev-база поднимается файлом `docker-compose.dev.yml`:
 
 ### Выкладка
 
-`npm run deploy` — единственный способ выложить: собирает в `.next-build` при
-работающем сайте, меняет каталоги, перезапускает `fiber` и проверяет `/login`,
-при неудаче откатывается сам. Отдельный `npm run build` на сервере пишет в
-`.next` работающего сайта, поэтому нужен только он. Почему обмен каталогов, а не
-blue-green — `docs/adr/0001-deploy-by-directory-swap.md`.
+Боевая установка — из готового образа, поэтому выкладка это:
+
+```bash
+IMAGE_TAG=<версия> docker compose pull && IMAGE_TAG=<версия> docker compose up -d
+```
+
+`IMAGE_TAG` берётся из `.env`; после `up -d` проверьте `/login` (200) и
+`docker compose ps` (app и db — `healthy`). Откат — `IMAGE_TAG=<прежняя>` и
+снова `up -d`.
+
+**`npm run deploy` на этой машине больше не выкладка**: он собирает `.next` из
+исходников и перезапускает systemd-юнит `fiber`, который теперь остановлен, —
+юнит заберёт порт 4325 у compose-приложения. Скрипт годится только для
+установки без Docker (образец `deploy/fiber.service`, ADR
+`docs/adr/0001-deploy-by-directory-swap.md`).
 
 ### Задачи и домен
 

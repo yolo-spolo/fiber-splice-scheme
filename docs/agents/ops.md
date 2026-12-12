@@ -1,19 +1,69 @@
-# Эксплуатация: служба и оповещения
+# Эксплуатация: compose-установка и оповещения
 
-Служба — systemd-юнит `fiber`, логи — `/var/log/fiber.log`. Unit лежит вне git,
-в `/etc/systemd/system/fiber.service`; канонический образец — `deploy/`.
+Боевой сайт с 2026-12-12 — compose-установка из готового образа в `/root/fiber`
+на **http://fiber.quota.ovh:4325**. Контейнеры: `fiber-splice-scheme-app-1`
+(приложение), `fiber-splice-scheme-db-1` (PostgreSQL), `fiber-splice-scheme-init-1`
+(разово создаёт пароль базы и выходит).
 
-## Почему боевой unit отличается от `deploy/fiber.service`
-
-`deploy/fiber.service` — образец установки по README (`/opt/fiber-splice-scheme`,
-порт 3000, пользователь `fiber`). На этой машине сайт развёрнут в `/root/fiber`
-под root и слушает 4325. Отличия только в путях, порту и пользователе; правило
-перезапуска и оповещение должны совпадать. Перед правкой сверяйтесь с живым
-файлом:
+## Остановить, запустить, посмотреть
 
 ```bash
-systemctl cat fiber
+cd /root/fiber
+docker compose ps                 # app и db должны быть healthy
+docker compose stop               # остановить, данные в томах остаются
+docker compose up -d              # поднять обратно
+docker compose logs -f app        # логи приложения
+docker compose logs -f db         # логи базы
 ```
+
+База и фото живут в томах `fiber-splice-scheme_pgdata` и
+`fiber-splice-scheme_appdata`; `docker compose down` их не трогает, а
+`docker compose down -v` — стирает. Пароль базы — том `fiber-splice-scheme_dbsecret`,
+`AUTH_SECRET` — `/data/secret` в `appdata`.
+
+База наружу публикуется только на `127.0.0.1:5433` машинным
+`docker-compose.override.yml` (не в git): с этого порта работает `DATABASE_URL`
+в `.env`, им пользуются `e2e:seed`, `e2e:clean`, `prisma` и прочие скрипты
+хоста. Файл лежит только на этой машине: при пересоздании каталога с нуля его
+надо сделать заново, иначе `DATABASE_URL` перестанет отвечать.
+
+## Откат на прежнюю установку (systemd)
+
+Старый юнит `fiber` и контейнер `fiber-db` остановлены и **не удалены** — это
+путь отката, данные в них на момент переезда. Порядок:
+
+```bash
+cd /root/fiber
+docker compose down                       # освободить 4325 и 5433
+cp /root/backup-migration/env.pre-fix .env # прежний .env (DATABASE_URL → 5433)
+docker start fiber-db                     # старая база
+systemctl enable --now fiber              # старое приложение на 4325
+curl -s -o /dev/null -w '%{http_code}\n' http://fiber.quota.ovh:4325/login   # 200
+```
+
+Обратно на compose: `systemctl stop fiber && systemctl disable fiber`,
+`docker stop fiber-db`, `cp /root/backup-migration/env.compose .env`,
+`docker compose up -d`. Порядок важен: сначала остановить одно, потом поднимать
+другое — порты 4325 и 5433 у них общие.
+
+## Резервные копии
+
+Таймер `fiber-backup.timer` в 03:40 запускает `fiber-backup.service`
+(`scripts/backup.mjs --no-build`). Юнит смотрит на compose-базу:
+`BACKUP_DB_CONTAINER=fiber-splice-scheme-db-1` и
+`UPLOAD_DIR=/var/lib/docker/volumes/fiber-splice-scheme_appdata/_data/uploads`.
+Наборы — в `/root/backups/fiber`, каждый прогон проверяется восстановлением.
+
+```bash
+systemctl start fiber-backup.service && tail -n 20 /var/log/fiber-backup.log
+```
+
+## Прежняя установка без Docker
+
+`deploy/fiber.service` — образец установки по README
+(`/opt/fiber-splice-scheme`, порт 3000, пользователь `fiber`). На этой машине он
+жил в `/root/fiber` под root на 4325; сейчас юнит остановлен и выключен и служит
+откатом (см. выше). Правила ниже относятся к нему.
 
 ## Лимит перезапусков
 
@@ -44,6 +94,12 @@ systemctl reset-failed fiber      # снять счётчик перед нов�
 превращается в поток.
 
 ## Оповещение
+
+> [!NOTE]
+> После переезда на compose `OnFailure` больше не срабатывает: юнит `fiber`
+> остановлен, а о падении контейнера сообщает только `docker compose ps` и
+> политика `restart: unless-stopped`. `scripts/alert.mjs` остался для установки
+> без Docker; оповещение о контейнерах пока не заведено.
 
 `scripts/alert.mjs` заводит задачу в GitHub Issues с меткой `fiber-down`:
 состояние службы, коммит и последние строки `/var/log/fiber.log`. Повторное
