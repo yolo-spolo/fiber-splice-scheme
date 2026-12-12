@@ -3,7 +3,10 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [семантическое версионирование](https://semver.org/lang/ru/).
 
-## [Не выпущено]
+## [0.9.1] — 2026-12-12
+
+Выпуск чинит ручной бэкап: `npm run backup` мог оставить пустой дамп, и набор
+выглядел целым, хотя базы в нём не было.
 
 ### Исправлено
 
@@ -625,6 +628,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now fiber-backup.timer
   ключей API, загружается только по нажатию.
 - **Мобильная версия:** без переполнения от 320 px, блокировка масштабирования.
 
+[0.9.1]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.7.0...v0.8.0
 [0.3.0]: https://github.com/yolo-spolo/fiber-splice-scheme/compare/v0.2.0...v0.3.0
