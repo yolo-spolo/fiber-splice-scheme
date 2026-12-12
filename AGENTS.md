@@ -19,7 +19,9 @@ docker compose exec db sh -c 'PGPASSWORD=$(cat /secret/password) psql -U fiber -
 
 Старый systemd-юнит `fiber` и контейнер `fiber-db` остановлены и оставлены как
 откат. Бэкап-таймер смотрит на compose-базу (`BACKUP_DB_CONTAINER` в юните
-`fiber-backup`). Как остановить, посмотреть логи и откатиться —
+`fiber-backup`), а о падении сайта сообщает `fiber-watch.timer`: раз в пять
+минут проверяет контейнеры и `/login` и открывает задачу `fiber-down` в
+GitHub. Как остановить, посмотреть логи, прогнать проверку и откатиться —
 `docs/agents/ops.md`.
 
 | Правило | Почему |

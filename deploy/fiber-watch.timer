@@ -1,0 +1,15 @@
+[Unit]
+Description=Fiber splice: проверка боевого сайта каждые 5 минут
+
+[Timer]
+# Монотонный таймер: первая проверка через две минуты после загрузки, дальше —
+# через пять минут после конца предыдущей. Падение не ждёт календаря. Persistent
+# тут не нужен (и не работает для OnUnitActiveSec): пропущенное после
+# перезагрузки догоняется тем же OnBootSec.
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=fiber-watch.service
+
+[Install]
+WantedBy=timers.target

@@ -5,8 +5,26 @@
 
 ## [Не выпущено]
 
+### Добавлено
+
+- **Оповещение о падении боевого сайта по таймеру.** `fiber-watch.timer`
+  каждые пять минут запускает `scripts/watch.mjs`: контейнеры `app` и `db`
+  должны быть `running`/`healthy`, а `GET /login` на 4325 — отвечать 2xx/3xx.
+  Провал открывает (или дополняет) задачу `fiber-down` в GitHub Issues,
+  восстановление закрывает её. Раньше после переезда на compose `OnFailure`
+  не срабатывал, и падение контейнера в цикле перезапусков оставалось
+  незамеченным. Юниты — `deploy/fiber-watch.service` и
+  `deploy/fiber-watch.timer`, лог — `/var/log/fiber-watch.log`.
+
 ### Изменено
 
+- **`scripts/alert.mjs` понимает compose-установку.** В задачу вместо
+  `systemctl show fiber` и `/var/log/fiber.log` вставляются вывод
+  `docker compose ps -a`, последние 40 строк логов `app` и `db`, коммит, время
+  и причина проверки. Способ определяется по `compose.yaml` рядом и
+  доступности `docker` (или явно — `ALERT_MODE=compose|systemd`); путь для
+  установки без Docker сохранён, `--resolve` и `--dry-run` работают как
+  раньше.
 - **Боевая установка переехала с systemd на compose.** Сайт
   `http://fiber.quota.ovh:4325` теперь работает из готового образа 0.8.0
   (`docker compose up -d`), а не юнитом `fiber`. Данные перенесены

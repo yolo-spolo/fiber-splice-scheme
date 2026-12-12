@@ -1,0 +1,22 @@
+[Unit]
+Description=Fiber splice: проверить, что сайт под compose жив, и оповестить о падении
+Documentation=https://github.com/yolo-spolo/fiber-splice-scheme/blob/main/docs/agents/ops.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+# Запускается таймером fiber-watch.timer каждые пять минут. Если сайт лёг,
+# скрипт открывает (или дополняет) задачу fiber-down; если поднялся — закрывает.
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/fiber
+Environment=NODE_ENV=production
+# Токен GitHub — в /root/.github-token (chmod 600), не в юните и не в git.
+Environment=ALERT_TOKEN_PATH=/root/.github-token
+# docker compose ищется по PATH: у systemd он короче, чем в интерактивной оболочке.
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/opt/node/bin/node scripts/watch.mjs
+StandardOutput=append:/var/log/fiber-watch.log
+StandardError=append:/var/log/fiber-watch.log
+# Таймер сыплет запусками; зависшую проверку не копим — следующая всё равно будет.
+TimeoutStartSec=2min

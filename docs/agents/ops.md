@@ -95,34 +95,73 @@ systemctl reset-failed fiber      # снять счётчик перед нов�
 
 ## Оповещение
 
-> [!NOTE]
-> После переезда на compose `OnFailure` больше не срабатывает: юнит `fiber`
-> остановлен, а о падении контейнера сообщает только `docker compose ps` и
-> политика `restart: unless-stopped`. `scripts/alert.mjs` остался для установки
-> без Docker; оповещение о контейнерах пока не заведено.
+О падении сайта на этой машине сообщает **таймер** `fiber-watch.timer`:
+каждые пять минут он запускает `fiber-watch.service` → `scripts/watch.mjs`,
+а тот проверяет `docker compose ps -a` (сервисы `app` и `db` должны быть
+`running`/`healthy`) и `GET http://127.0.0.1:4325/login` (2xx/3xx — на случай,
+если healthcheck врёт).
 
-`scripts/alert.mjs` заводит задачу в GitHub Issues с меткой `fiber-down`:
-состояние службы, коммит и последние строки `/var/log/fiber.log`. Повторное
-падение дописывает комментарий в ту же задачу. Успешная выкладка закрывает её
-сама (`npm run deploy` вызывает `node scripts/alert.mjs --resolve`).
+- Провал проверки → `scripts/alert.mjs` открывает задачу GitHub с меткой
+  `fiber-down` (или дописывает комментарий в уже открытую).
+- Восстановление → `scripts/alert.mjs --resolve` закрывает задачу.
 
-Канал выбран не случайно: в проекте нет ни SMTP, ни бота, а задачи GitHub —
-единственный канал, которым он уже пользуется каждый день
-(`docs/agents/issue-tracker.md`). Токен — `/root/.github-token` (chmod 600),
-он же нужен `scripts/release.mjs`.
+В задаче: время и причина проверки, коммит, `docker compose ps -a`, последние
+40 строк логов `app` и `db`. Канал — GitHub Issues: в проекте нет ни SMTP, ни
+бота (`docs/agents/issue-tracker.md`). Токен — `/root/.github-token`
+(chmod 600), он же нужен `scripts/release.mjs`.
+
+`scripts/alert.mjs` понимает оба вида установки и выбирает сам: есть рядом
+`compose.yaml` и отвечает `docker` → compose-вид (в задаче `docker compose ps`
+и логи контейнеров), иначе — systemd (в задаче `systemctl show fiber` и
+`/var/log/fiber.log`). Явно задаётся `ALERT_MODE=compose|systemd`.
+
+`deploy/fiber-alert.service` остался образцом для установки **без Docker**, где
+его зовёт `OnFailure=fiber-alert.service` в `deploy/fiber.service`. На этой
+машине юнит `fiber` остановлен, `OnFailure` не срабатывает, и его никто не
+вызывает: здесь работает только таймер.
+
+### Что таймер проверяет и как убедиться, что он жив
 
 ```bash
-node scripts/alert.mjs --dry-run   # что было бы отправлено
-node scripts/alert.mjs             # открыть задачу сейчас (ручная проверка)
-node scripts/alert.mjs --resolve   # закрыть открытую задачу
+systemctl list-timers fiber-watch          # NEXT / LAST: последняя и следующая проверка
+systemctl status fiber-watch.timer         # Active: active (waiting)
+tail -n 20 /var/log/fiber-watch.log        # «✓ сайт жив» раз в пять минут
 ```
+
+Пропуск после перезагрузки не оставляет сайт без проверки: `OnBootSec=2min`
+даёт первый прогон через две минуты после старта, дальше `OnUnitActiveSec=5min`.
+`Persistent` у монотонного таймера не работает и не нужен.
+
+Ручной прогон и ручное оповещение:
+
+```bash
+cd /root/fiber
+systemctl start fiber-watch.service         # одна проверка сейчас, в лог
+node scripts/watch.mjs --dry-run            # что было бы отправлено
+node scripts/alert.mjs --dry-run            # то же без проверки состояния
+node scripts/alert.mjs                      # открыть задачу сейчас
+node scripts/alert.mjs --resolve            # закрыть открытую задачу
+```
+
+Отключить оповещение (например, на время работ):
+
+```bash
+systemctl disable --now fiber-watch.timer
+```
+
+После правки `scripts/watch.mjs` или `alert.mjs` скопируйте их в `/root/fiber`
+(таймер работает в боевом каталоге, а не в рабочей ветке).
 
 ## Установка и правка юнита
 
 ```bash
-sudo cp deploy/fiber-alert.service /etc/systemd/system/
+sudo cp deploy/fiber-watch.service deploy/fiber-watch.timer /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable --now fiber-watch.timer
 ```
+
+`deploy/fiber-alert.service` ставится только на установке без Docker (его
+зовёт `OnFailure` юнита `fiber`).
 
 Для `fiber.service` правьте живой файл и переносите те же строки в
 `deploy/fiber.service`, чтобы образец не разошёлся с машиной. Проверка после
