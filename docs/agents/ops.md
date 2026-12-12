@@ -49,10 +49,17 @@ curl -s -o /dev/null -w '%{http_code}\n' http://fiber.quota.ovh:4325/login   # 2
 ## Резервные копии
 
 Таймер `fiber-backup.timer` в 03:40 запускает `fiber-backup.service`
-(`scripts/backup.mjs --no-build`). Юнит смотрит на compose-базу:
-`BACKUP_DB_CONTAINER=fiber-splice-scheme-db-1` и
-`UPLOAD_DIR=/var/lib/docker/volumes/fiber-splice-scheme_appdata/_data/uploads`.
-Наборы — в `/root/backups/fiber`, каждый прогон проверяется восстановлением.
+(`scripts/backup.mjs --no-build`). Контейнер базы скрипт определяет сам:
+запущенный сервис `db` из `docker compose ps`, иначе
+`fiber-splice-scheme-db-1`, и только если нет и его — падает с объяснением.
+Поэтому `npm run backup` руками запускается без переменных. Юнит задаёт только
+`UPLOAD_DIR=/var/lib/docker/volumes/fiber-splice-scheme_appdata/_data/uploads`
+и по-прежнему может переопределить `BACKUP_DB_CONTAINER`. Наборы — в
+`/root/backups/fiber`, каждый прогон проверяется восстановлением.
+
+Дамп проверяется до архивации: он непустой, целый (есть заголовок и отметка о
+завершении `pg_dump`) и содержит таблицы приложения. При любом сбое файлы этой
+метки удаляются — неполного набора не остаётся.
 
 ```bash
 systemctl start fiber-backup.service && tail -n 20 /var/log/fiber-backup.log
