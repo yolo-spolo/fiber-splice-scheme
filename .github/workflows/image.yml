@@ -66,10 +66,14 @@ jobs:
             org.opencontainers.image.title=Схема сварок
             org.opencontainers.image.description=Учёт оптических сварок в муфтах: схема, фото и документ для заказчика
             org.opencontainers.image.licenses=MIT
+          # latest=auto (умолчание, задано явно): latest получает только
+          # стабильный тег v*, пре-релиз вида v0.8.0-rc.1 — нет. Своё правило
+          # latest вместе с этим дало бы тег дважды.
+          flavor: |
+            latest=auto
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
             type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=short,prefix=sha-
 
@@ -242,17 +246,23 @@ jobs:
           docker buildx imagetools create "${args[@]}" "${sources[@]}"
 
       - name: Проверка манифеста
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
-          for tag in $(echo "${{ needs.prepare.outputs.tags }}" | head -3); do
+          for tag in $(printf '%s\n' "$TAGS" | head -3); do
             echo "== $tag"
             docker buildx imagetools inspect "$tag" --raw \
               | jq -r '.manifests[] | "  \(.platform.os)/\(.platform.architecture)"'
           done
 
       - name: Итог
+        # Теги — через env, а не подстановкой выражения: их несколько строк, и
+        # подставленные прямо в скрипт они ломали его переводом строки.
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
           echo "### Образ опубликован" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          for tag in ${{ needs.prepare.outputs.tags }}; do
+          for tag in $TAGS; do
             echo "- \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
           done
