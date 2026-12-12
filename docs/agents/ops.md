@@ -111,8 +111,8 @@ systemctl reset-failed fiber      # снять счётчик перед нов�
 (chmod 600), он же нужен `scripts/release.mjs`.
 
 `scripts/alert.mjs` понимает оба вида установки и выбирает сам: есть рядом
-`compose.yaml` и отвечает `docker` → compose-вид (в задаче `docker compose ps`
-и логи контейнеров), иначе — systemd (в задаче `systemctl show fiber` и
+`compose.yaml` и отвечает `docker` → compose-вид (в задаче состояние
+контейнеров и их логи), иначе — systemd (в задаче `systemctl show fiber` и
 `/var/log/fiber.log`). Явно задаётся `ALERT_MODE=compose|systemd`.
 
 `deploy/fiber-alert.service` остался образцом для установки **без Docker**, где
