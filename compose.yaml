@@ -1,0 +1,119 @@
+# Установка одной командой — этот файл и есть установка.
+#
+#   docker compose up -d                 → http://localhost:3000
+#   APP_PORT=8080 docker compose up -d   → http://localhost:8080
+#
+# Рядом не нужен ни .env, ни исходники: пароль базы генерируется при первом
+# запуске и лежит в томе, AUTH_SECRET образ генерирует сам в томе /data.
+# Поэтому `docker compose up -d` работает и в пустом каталоге с одним файлом.
+#
+# Compose выбирает compose.yaml раньше docker-compose.yml, а dev-база лежит в
+# docker-compose.dev.yml: имя без -f осталось за этой установкой.
+
+name: fiber-splice-scheme
+
+services:
+  # Пароль базы создаётся один раз и живёт в томе dbsecret. Положить его в
+  # PGDATA нельзя: initdb отказывается работать в непустом каталоге.
+  init:
+    image: postgres:16-alpine
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        file=/secret/password
+        if [ -s "$$file" ]; then
+          echo "init: пароль базы уже есть"
+          exit 0
+        fi
+        # openssl в образе postgres нет: 24 случайных байта в hex.
+        head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$file"
+        # 644, а не 600: файл читают двое чужих uid — postgres (70) в контейнере
+        # db и node (1000) в контейнере app. Том смонтирован только им и только
+        # на чтение, снаружи файла нет.
+        chmod 644 "$$file"
+        echo "init: пароль базы создан"
+    volumes:
+      - dbsecret:/secret
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: fiber
+      POSTGRES_DB: fiber
+      POSTGRES_PASSWORD_FILE: /secret/password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - dbsecret:/secret:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fiber -d fiber"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: ghcr.io/yolo-spolo/fiber-splice-scheme:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      # Адрес сайта: QR-коды, публичные ссылки и флаг Secure у куки. Снаружи
+      # за HTTPS его нужно задать явно — иначе ссылки будут вести на localhost.
+      APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-3000}}
+    volumes:
+      # Фото и сгенерированный AUTH_SECRET — в одном томе: бэкап одним архивом.
+      - appdata:/data
+      - dbsecret:/secret:ro
+    # Штатный entrypoint образа ждёт базу, делает prisma db push и запускает
+    # `exec node server.js`. Здесь он только собирает DATABASE_URL из пароля в
+    # томе и передаёт управление через exec — тогда SIGTERM от `docker stop`
+    # доходит до приложения, а не остаётся у промежуточного shell.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        DATABASE_URL="postgresql://fiber:$$(cat /secret/password)@db:5432/fiber?schema=public"
+        export DATABASE_URL
+        exec /usr/local/bin/entrypoint.sh
+
+  # Сброс забытого пароля: `docker compose run --rm reset-password`.
+  # Отдельный сервис, а не `docker compose exec app`: DATABASE_URL собирается
+  # при старте контейнера, и процесс из exec его уже не видит. Сюда же можно
+  # передать пароль аргументом — иначе скрипт спросит его скрыто.
+  reset-password:
+    image: ghcr.io/yolo-spolo/fiber-splice-scheme:${IMAGE_TAG:-latest}
+    profiles: ["tools"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - dbsecret:/secret:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        DATABASE_URL="postgresql://fiber:$$(cat /secret/password)@db:5432/fiber?schema=public"
+        export DATABASE_URL
+        exec node scripts/reset-password.mjs "$$@"
+      # $0 для `sh -c`: без него аргумент команды стал бы именем скрипта.
+      - --
+
+volumes:
+  # База. `docker compose down -v` стирает её вместе с паролем.
+  pgdata:
+  # Пароль базы: переживает down и обновление образа.
+  dbsecret:
+  # Фото муфт и AUTH_SECRET.
+  appdata:
