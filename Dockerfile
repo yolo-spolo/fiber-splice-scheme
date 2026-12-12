@@ -1,6 +1,6 @@
 # Тонкий рабочий образ: приложение собирается в standalone-режиме Next и
 # запускается из .next/standalone без devDependencies. prisma CLI остаётся в
-# рантайме, потому что старт делает `prisma db push`.
+# рантайме, потому что старт применяет миграции (`prisma migrate deploy`).
 #
 # NEXT_OUTPUT=standalone передаётся только здесь: боевая выкладка
 # (scripts/deploy.mjs) собирает обычный .next и обменивает каталоги.
@@ -22,7 +22,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate && NEXT_OUTPUT=standalone npm run build
 # Чистим до COPY: удаление в более позднем слое оставляет файлы в образе.
 #   • sharp под alpine — только musl-сборки, glibc-сборка тянет 16 МБ libvips;
-#   • `prisma db push` поднимает только schema-engine, query-engine CLI не нужен.
+#   • миграциям нужен только schema-engine, query-engine CLI не нужен.
 #     Query-engine самого приложения лежит в .prisma/client и остаётся.
 RUN rm -rf .next/standalone/node_modules/@img/sharp-linux-x64 \
       .next/standalone/node_modules/@img/sharp-libvips-linux-x64 \
@@ -45,7 +45,7 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 
-# Prisma CLI нужен для `db push`: копируем сам CLI и только те пакеты, от
+# Prisma CLI нужен для `migrate deploy`: копируем сам CLI и только те пакеты, от
 # которых он зависит. Трассировка Next их в standalone не кладёт.
 COPY --from=builder --chown=node:node /app/node_modules/prisma ./node_modules/prisma
 COPY --from=builder --chown=node:node /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
@@ -53,10 +53,12 @@ COPY --from=builder --chown=node:node /app/node_modules/@prisma/engines-version 
 COPY --from=builder --chown=node:node /app/node_modules/@prisma/debug ./node_modules/@prisma/debug
 COPY --from=builder --chown=node:node /app/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
 COPY --from=builder --chown=node:node /app/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
+# prisma/ несёт и схему, и prisma/migrations: без каталога миграций старт
+# контейнера не сможет обновить схему.
 COPY --from=builder --chown=node:node /app/prisma ./prisma
 
-# Сброс пароля работает и в контейнере (npm-скрипт auth:reset).
-COPY --from=builder --chown=node:node /app/scripts/reset-password.mjs ./scripts/reset-password.mjs
+# Сброс пароля и применение миграций работают и в контейнере.
+COPY --from=builder --chown=node:node /app/scripts/reset-password.mjs /app/scripts/db-migrate.mjs ./scripts/
 
 COPY --chown=node:node docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 755 /usr/local/bin/entrypoint.sh && chown node:node /data /data/uploads
