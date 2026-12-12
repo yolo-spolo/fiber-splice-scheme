@@ -7,6 +7,19 @@
 
 ### Добавлено
 
+- **Миграции Prisma вместо `prisma db push`.** Схема теперь живёт в
+  `prisma/migrations/` (базовая `0_init` — снимок схемы 0.8.0), а старт
+  контейнера выполняет `prisma migrate deploy` через
+  `scripts/db-migrate.mjs`. Существующая база переходит сама: таблицы уже есть,
+  истории миграций нет — скрипт помечает `0_init` применённой и дальше
+  применяет только новые. Один раз за жизнь базы в логе появляется строка
+  «помечаю `0_init` применённой». `prisma db push` умел удалять столбцы вместе
+  с данными; после перехода удаление столбца — это осознанная миграция.
+- **CI ловит схему без миграции.** `scripts/check-migrations.mjs` падает, если в
+  PR изменили `prisma/schema.prisma`, но не добавили `migration.sql`. Второй шаг
+  (`prisma migrate diff --from-migrations --exit-code`) проверяет, что миграции в
+  сумме дают ровно `schema.prisma`. CI и сценарии ставят схему
+  `prisma migrate deploy`, а не `db push`.
 - **Оповещение о падении боевого сайта по таймеру.** `fiber-watch.timer`
   каждые пять минут запускает `scripts/watch.mjs`: контейнеры `app` и `db`
   должны быть `running`/`healthy`, а `GET /login` на 4325 — отвечать 2xx/3xx.
@@ -18,6 +31,11 @@
 
 ### Изменено
 
+- **Старт контейнера: миграции вместо `db push`.** `docker/entrypoint.sh`
+  вызывает `scripts/db-migrate.mjs`, а в образ попадает не только `prisma/`, но
+  и скрипт; `PRISMA_MIGRATE=0` отключает шаг (прежнее `PRISMA_DB_PUSH=0`
+  понимается так же). README, `AGENTS.md` и `docs/agents/ops.md` описывают
+  работу со схемой через миграции, включая порядок перехода боевой установки.
 - **`scripts/alert.mjs` понимает compose-установку.** В задачу вместо
   `systemctl show fiber` и `/var/log/fiber.log` вставляются вывод
   `docker compose ps -a`, последние 40 строк логов `app` и `db`, коммит, время
