@@ -8,6 +8,7 @@ import { ProjectCover } from "@/components/project-document";
 import { PrintButton } from "@/components/print-button";
 import { requireSession } from "@/lib/session";
 import { shareLinkUrl } from "@/lib/base-url";
+import { getSignerInitials } from "@/lib/signer";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,7 @@ export default async function ProjectPrintPage({ params }: { params: Promise<{ i
     : undefined;
 
   const generatedAt = new Date();
+  const signer = await getSignerInitials();
 
   return (
     <div data-theme="light" className="min-h-dvh bg-[var(--color-canvas)]">
@@ -84,6 +86,7 @@ export default async function ProjectPrintPage({ params }: { params: Promise<{ i
               // Легенда цветов — один раз на титуле, подписи — один раз в конце папки.
               legend={false}
               signatures={index === closures.length - 1}
+              signer={signer}
             />
           </div>
         ))}

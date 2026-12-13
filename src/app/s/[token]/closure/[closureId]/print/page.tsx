@@ -5,6 +5,7 @@ import { PrintButton } from "@/components/print-button";
 import { loadSharedClosure, resolveShareToken } from "@/lib/share";
 import { closureHistory } from "@/lib/history";
 import { toHistoryItem } from "@/lib/history-labels";
+import { getSignerInitials } from "@/lib/signer";
 import { ShareUnavailable } from "../../../share-unavailable";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function SharedClosurePrintPage({
   if (loaded.status === "forbidden") return <ShareUnavailable status="forbidden" token={token} />;
   const { closure } = loaded;
   const history = await closureHistory(closure.id, 5);
+  const signer = await getSignerInitials();
 
   return (
     <div data-theme="light" className="min-h-dvh bg-[var(--color-canvas)]">
@@ -47,6 +49,7 @@ export default async function SharedClosurePrintPage({
             closure={closure}
             fileBase={`/s/${token}/file`}
             history={history.map(toHistoryItem)}
+            signer={signer}
           />
         </div>
       </div>

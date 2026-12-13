@@ -15,6 +15,7 @@ import { closureTitle } from "@/lib/address";
 import { ShareUnavailable } from "../../share-unavailable";
 import { GuestNameForm } from "../../name-form";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getSignerInitials } from "@/lib/signer";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function SharedClosurePage({
 
   const canEdit = shareCanEdit(link);
   const guestName = canEdit ? await guestEditorName(token) : null;
+  const signer = await getSignerInitials();
   // Ссылка с правкой, но без имени: сначала спрашиваем, кто это, и только
   // потом показываем редактор. Так в истории не появляется «кто-то».
   if (canEdit && !guestName) {
@@ -156,7 +158,7 @@ export default async function SharedClosurePage({
       </div>
       <div className="mx-auto max-w-[900px] px-4 py-6 print:max-w-none print:p-0">
         <div className="rounded-xl bg-[var(--color-paper)] p-6 shadow-sm sm:p-10 print:rounded-none print:p-0 print:shadow-none">
-          <SpliceDocument closure={closure} fileBase={`/s/${token}/file`} />
+          <SpliceDocument closure={closure} fileBase={`/s/${token}/file`} signer={signer} />
         </div>
       </div>
     </div>

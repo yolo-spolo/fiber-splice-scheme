@@ -9,6 +9,9 @@ import { authErrorMessage } from "@/lib/auth-errors";
 import { CableTypesPanel } from "./cable-types-panel";
 import { ThemePanel } from "./theme-panel";
 import { PasswordPanel } from "./password-panel";
+import { SignerPanel } from "./signer-panel";
+import { getSignerInitials } from "@/lib/signer";
+import { APP_PURPOSE, APP_VERSION } from "@/lib/app-version";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +24,7 @@ export default async function SettingsPage({
   const { error, ok } = await searchParams;
   await ensureCableTypeDefaults();
   const presets = await prisma.cableTypePreset.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }] });
+  const signerInitials = await getSignerInitials();
 
   return (
     <AppShell breadcrumbs={[{ label: "Объекты", href: "/" }, { label: "Справочники" }]}>
@@ -43,6 +47,18 @@ export default async function SettingsPage({
             error={authErrorMessage(error)}
             ok={ok === "password" ? "Пароль обновлён. Остальные устройства выйдут из системы." : undefined}
           />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SignerPanel initials={signerInitials} />
+          <section className="card p-4">
+            <h2 className="text-[15px]">О приложении</h2>
+            <p className="mt-0.5 text-[12.5px] text-[var(--color-ink-500)]">{APP_PURPOSE}</p>
+            <dl className="mt-3 flex items-baseline gap-2">
+              <dt className="text-[12px] text-[var(--color-ink-400)]">Версия</dt>
+              <dd className="font-mono text-[13px] font-medium tabular-nums">{APP_VERSION}</dd>
+            </dl>
+          </section>
         </div>
 
         <section className="card p-4">
