@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
+import { APP_VERSION } from "@/lib/app-version";
 
 export function AppShell({
   children,
@@ -23,6 +24,13 @@ export function AppShell({
             </span>
             <span className="hidden sm:inline">Схема сварок</span>
           </Link>
+          {/* Версия рядом с названием: по ней владелец сверяет выкладку с тегом. */}
+          <span
+            className="hidden text-[11px] text-[var(--color-ink-400)] sm:inline"
+            title="Версия приложения"
+          >
+            v{APP_VERSION}
+          </span>
 
           {breadcrumbs && breadcrumbs.length > 0 && (
             <nav className="hidden min-w-0 items-center gap-1.5 text-[13.5px] text-[var(--color-ink-500)] md:flex">

@@ -216,6 +216,11 @@ jobs:
           node e2e/pdf-coordinates.mjs
           node e2e/trace.mjs
 
+      # Версия в трёх местах и подпись исполнителя в документе. Сценарий
+      # сам стирает настройку `doc.signer` в конце, поэтому следующим не мешает.
+      - name: "E2E: версия и подпись исполнителя"
+        run: node e2e/app-version-signer.mjs
+
       - name: "E2E: телефон и тема гостя"
         run: node e2e/mobile-ui.mjs
 

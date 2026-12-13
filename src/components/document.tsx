@@ -21,6 +21,7 @@ export function SpliceDocument({
   legend = true,
   signatures = true,
   history = [],
+  signer = null,
 }: {
   closure: ClosureData;
   qrDataUrl?: string;
@@ -37,6 +38,11 @@ export function SpliceDocument({
    * берёт из неё нужные поля — своей копии списка полей у него больше нет.
    */
   history?: HistoryViewItem[];
+  /**
+   * Инициалы исполнителя из «Справочников»: печатаются над линией подписи.
+   * Пусто — как раньше, «подпись / ФИО» без имени.
+   */
+  signer?: string | null;
 }) {
   const fiberById = new Map(
     closure.cables.flatMap((cable) =>
@@ -419,7 +425,7 @@ export function SpliceDocument({
         )}
         {signatures && (
           <div className="grid grid-cols-1 gap-6 text-[11.5px] sm:grid-cols-2 sm:gap-8">
-            <SignatureLine label="Исполнитель" />
+            <SignatureLine label="Исполнитель" value={signer} />
             <SignatureLine label="Представитель заказчика" />
           </div>
         )}
@@ -494,10 +500,13 @@ function FiberCell({
   );
 }
 
-function SignatureLine({ label }: { label: string }) {
+function SignatureLine({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <div className="h-8 border-b border-[var(--color-ink-900)]" />
+      {/* Имя стоит над линией: рукописная подпись ложится рядом, а не поверх. */}
+      <div className="flex h-8 items-end border-b border-[var(--color-ink-900)] pb-0.5">
+        {value && <span className="truncate text-[11px] font-medium">{value}</span>}
+      </div>
       <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[9.5px] text-[var(--color-ink-400)]">
         <span className="min-w-0">{label}</span>
         <span className="shrink-0">подпись / ФИО</span>

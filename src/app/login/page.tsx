@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getPasswordState } from "@/lib/password";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { APP_VERSION } from "@/lib/app-version";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,9 @@ export default async function LoginPage({
             <code className="rounded bg-[var(--color-sunken)] px-1.5 py-0.5 font-mono text-[11px]">
               npm run auth:reset
             </code>
+          </p>
+          <p className="text-[11px] text-[var(--color-ink-400)]" title="Версия приложения">
+            Версия {APP_VERSION}
           </p>
         </div>
       </div>

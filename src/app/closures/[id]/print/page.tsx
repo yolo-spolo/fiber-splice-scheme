@@ -9,6 +9,7 @@ import { requireSession } from "@/lib/session";
 import { closureHistory } from "@/lib/history";
 import { shareLinkUrl } from "@/lib/base-url";
 import { toHistoryItem } from "@/lib/history-labels";
+import { getSignerInitials } from "@/lib/signer";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
   const shareUrl = active ? shareLinkUrl(active.token) : undefined;
   const qrDataUrl = shareUrl ? await QRCode.toDataURL(shareUrl, { margin: 0, width: 220 }) : undefined;
   const history = await closureHistory(closure.id, 5);
+  const signer = await getSignerInitials();
 
   // Предпросмотр печати не темнеет: лист документа всегда белый.
   return (
@@ -50,6 +52,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
             qrDataUrl={qrDataUrl}
             shareUrl={shareUrl}
             history={history.map(toHistoryItem)}
+            signer={signer}
           />
         </div>
       </div>

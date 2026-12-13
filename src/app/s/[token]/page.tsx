@@ -10,6 +10,7 @@ import { PrintButton } from "@/components/print-button";
 import { closureKindLabel, closureTitle } from "@/lib/address";
 import { ShareUnavailable } from "./share-unavailable";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getSignerInitials } from "@/lib/signer";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   if (loaded.status === "notfound") notFound();
   if (loaded.status === "forbidden") return <ShareUnavailable status="forbidden" token={token} />;
   const { closure } = loaded;
+  const signer = await getSignerInitials();
 
   // Публичная схема для заказчика — всегда светлая, независимо от темы исполнителя.
   return (
@@ -118,7 +120,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       </div>
       <div className="mx-auto max-w-[900px] px-4 py-6 print:max-w-none print:p-0">
         <div className="rounded-xl bg-[var(--color-paper)] p-6 shadow-sm sm:p-10 print:rounded-none print:p-0 print:shadow-none">
-          <SpliceDocument closure={closure} fileBase={`/s/${token}/file`} />
+          <SpliceDocument closure={closure} fileBase={`/s/${token}/file`} signer={signer} />
         </div>
       </div>
     </div>
