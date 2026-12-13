@@ -231,10 +231,11 @@
 переменных нет вовсе. Приложение ставится из готового образа
 `ghcr.io/yolo-spolo/fiber-splice-scheme`, база поднимается рядом с ним.
 
-Скачайте в пустой каталог один файл — `compose.yaml`:
+Скачайте в пустой каталог один файл — `compose.yaml`. Каталог называется по
+проекту и лежит в `/opt`, владелец — вы же, поэтому дальше `sudo` не нужен:
 
 ```bash
-mkdir svarki && cd svarki
+sudo mkdir -p /opt/fiber-splice-scheme && sudo chown "$USER" /opt/fiber-splice-scheme && cd /opt/fiber-splice-scheme
 curl -LO https://raw.githubusercontent.com/yolo-spolo/fiber-splice-scheme/main/compose.yaml
 docker compose up -d
 ```
@@ -272,6 +273,7 @@ GHCR ещё приватен либо нужного тега нет. Что с 
 
 Имя проекта закреплено в `compose.yaml` (`name: fiber-splice-scheme`), поэтому
 тома называются одинаково, из какого бы каталога ни запускали `docker compose`.
+Данные живут в томах, а не в каталоге, поэтому установку можно переносить.
 База наружу не публикуется: с хоста доступен только сайт на `APP_PORT`.
 
 Тома `dbsecret` и `pgdata` — пара: база помнит пароль, с которым её создали.
@@ -375,7 +377,7 @@ echo 'APP_PORT=8080' > .env
 HTTPS-прокси: иначе ссылка для заказчика и QR будут вести на `localhost`.
 
 ```bash
-APP_URL=https://svarki.example.ru docker compose up -d
+APP_URL=https://fiber.example.ru docker compose up -d
 ```
 
 > [!WARNING]
