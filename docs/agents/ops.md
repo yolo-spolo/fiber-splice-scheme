@@ -137,8 +137,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4325/login   # 200
 ```
 
 Если базу успела испортить неудачная миграция (данные пропали, схема не та),
-восстанавливается дамп из шага 1 — так же, как в README «Бэкап и
-восстановление»: `docker compose stop app`, `psql < dump.sql`, `up -d`.
+восстанавливается дамп из шага 1 — так же, как в [docs/backup.md](../backup.md):
+`docker compose stop app`, `psql < dump.sql`, `up -d`.
 
 ### Чего при переходе не делать
 
