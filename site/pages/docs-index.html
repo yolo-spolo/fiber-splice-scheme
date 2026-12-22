@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru" data-page="docs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Документация — Схема сварок</title>
+  <meta name="description" content="HTTPS, бэкап, мониторинг, systemd и разработка: справки проекта «Схема сварок».">
+  <link rel="canonical" href="{{siteUrl}}/docs/index.html">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () { try { var t = localStorage.getItem("site-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">документация</p>
+      <h1>Справки проекта</h1>
+      <p class="lead">Подробные разделы, которые не поместились в установку: домен и HTTPS, копии по таймеру, оповещение о падении, запасной способ без Docker и разработка.</p>
+    </div>
+
+    <section class="band">
+      <div class="cols three">
+        <div class="card"><h3><a href="{{base}}/docs/https.html">HTTPS</a></h3><p>Свой домен с автоматическим сертификатом: готовый комплект с Caddy.</p></div>
+        <div class="card"><h3><a href="{{base}}/docs/backup.html">Бэкап</a></h3><p>Ежедневная копия базы, фото и сборки; хранение и проверка целостности.</p></div>
+        <div class="card"><h3><a href="{{base}}/docs/monitoring.html">Мониторинг</a></h3><p>Таймер проверяет установку каждые пять минут и открывает задачу, если сайт недоступен.</p></div>
+        <div class="card"><h3><a href="{{base}}/docs/systemd.html">Systemd</a></h3><p>Запасной способ без Docker: sample-юнит и порядок выкладки.</p></div>
+        <div class="card"><h3><a href="{{base}}/docs/development.html">Разработка</a></h3><p>Установка из исходников, локальная база, проверки, образ и CI.</p></div>
+        <div class="card"><h3><a href="{{base}}/install.html">Установка</a></h3><p>Три команды, переменные, тома, обновление и откат.</p></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

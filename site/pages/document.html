@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru" data-page="document">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Пример документа A4 — Схема сварок</title>
+  <meta name="description" content="Как выглядит документ для заказчика: титул, легенда кабелей, таблицы сварок по кассетам, фото с метками, подписи и QR. Посмотреть без установки.">
+  <link rel="canonical" href="{{siteUrl}}/document.html">
+  <meta property="og:title" content="Пример документа «Схемы сварок»">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () { try { var t = localStorage.getItem("site-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <div class="page-head">
+      <div class="cols two">
+        <div>
+          <p class="eyebrow">посмотреть без установки</p>
+          <h1>Пример итогового документа</h1>
+          <p class="lead">Так выглядит папка объекта, которую получает заказчик: титул с составом, легенда кабелей, таблицы сварок по кассетам, фото с метками и подписи сторон. Данные демонстрационные.</p>
+        </div>
+        <div>
+          <h2 style="font-size:1rem">Документ содержит</h2>
+          <ul class="steps">
+            <li><i>01</i><span><b>Титул и состав</b><span>Объект, заказчик, договор, перечень муфт.</span></span></li>
+            <li><i>02</i><span><b>Легенда кабелей</b><span>Метки, направления, ёмкость.</span></span></li>
+            <li><i>03</i><span><b>Сварки по кассетам</b><span>Волокно, тип, затухание.</span></span></li>
+            <li><i>04</i><span><b>Фото и подписи</b><span>Метки на кассетах, QR на онлайн-схему.</span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <section class="band">
+      <div class="cols side">
+        <div>
+          <figure class="shot tall">
+            <div class="frame">
+              <img src="{{base}}/shots/10-document.png" alt="Документ A4: титул, легенда кабелей, таблицы сварок, фото и подписи" width="900" height="1666" loading="lazy">
+            </div>
+            <figcaption>Лист A4 · печать и PDF из одного шаблона</figcaption>
+          </figure>
+        </div>
+        <aside>
+          <h3>Как получилось</h3>
+          <p class="sub">Один шаблон печатает и экран, и бумагу: то, что видно на странице, уходит в PDF без отдельной вёрстки.</p>
+          <div class="note">Цвет жилы всегда продублирован номером и подписью — документ читается в чёрно-белой печати.</div>
+          <p class="sub" style="margin-top:.75rem"><a class="more" href="{{base}}/gallery.html">Кадры всего приложения →</a></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="band">
+      <h2>Публичная страница</h2>
+      <p class="sub">Та же схема для заказчика — без пароля: токен, срок действия, отзыв и счётчик просмотров.</p>
+      <figure class="shot tall">
+        <div class="frame">
+          <img src="{{base}}/shots/12-public.png" alt="Публичная страница муфты: схема сварок без входа" width="900" height="1653" loading="lazy">
+        </div>
+        <figcaption>Публичная страница муфты</figcaption>
+      </figure>
+    </section>
+
+    <section class="band">
+      <h2>Весь объект одним файлом</h2>
+      <div class="cols two">
+        <div>
+          <p>Титул получает состав папки, документы всех муфт идут подряд. Один PDF на объект — то, что удобно подписать и передать.</p>
+          <p class="sub">Печать и «Сохранить как PDF» используют один шаблон, поэтому экран и бумага не расходятся.</p>
+        </div>
+        <div class="card">
+          <h3>Что внутри</h3>
+          <ul>
+            <li>титул с составом;</li>
+            <li>легенда кабелей;</li>
+            <li>сварки по кассетам;</li>
+            <li>фото с метками кассет;</li>
+            <li>схема соединений;</li>
+            <li>подписи сторон и QR.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="btn-row">
+        <a class="btn" href="{{base}}/install.html">Поставить и сделать свой</a>
+        <a class="btn ghost" href="{{base}}/features.html">Все возможности</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

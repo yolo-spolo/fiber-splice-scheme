@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru" data-page="features">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Возможности — Схема сварок</title>
+  <meta name="description" content="Схема и данные, цвета жил и модулей, документ A4 и передача заказчику, фото муфты с метками, публичная ссылка, проверка схемы и история изменений.">
+  <link rel="canonical" href="{{siteUrl}}/features.html">
+  <meta property="og:title" content="Возможности «Схемы сварок»">
+  <meta property="og:description" content="Что умеет приложение: от сварки в два касания до документа A4 с подписями и QR.">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () { try { var t = localStorage.getItem("site-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">возможности</p>
+      <h1>Что умеет приложение</h1>
+      <p class="lead">Разделы ниже — те же, что в README репозитория: сайт собирается из него, поэтому описание не расходится с проектом.</p>
+    </div>
+
+    <section class="band">
+      <h2>Цвет жилы всегда с номером и подписью</h2>
+      <p class="sub">Порядок TIA-598, он же ГОСТ Р 53245 для 12-волоконных модулей. Вторая дюжина — те же цвета с полосой: иначе 13-е волокно не отличить от первого.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>№</th><th>Жила</th><th>Код</th><th>№</th><th>Жила «с полосой»</th><th>Код</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Синий</td><td>СИН</td><td>13</td><td>Синий с полосой</td><td>СИН·П</td></tr>
+            <tr><td>2</td><td>Оранжевый</td><td>ОРН</td><td>14</td><td>Оранжевый с полосой</td><td>ОРН·П</td></tr>
+            <tr><td>3</td><td>Зелёный</td><td>ЗЕЛ</td><td>15</td><td>Зелёный с полосой</td><td>ЗЕЛ·П</td></tr>
+            <tr><td>4</td><td>Коричневый</td><td>КОР</td><td>16</td><td>Коричневый с полосой</td><td>КОР·П</td></tr>
+            <tr><td>5</td><td>Серый</td><td>СЕР</td><td>17</td><td>Серый с полосой</td><td>СЕР·П</td></tr>
+            <tr><td>6</td><td>Белый</td><td>БЕЛ</td><td>18</td><td>Белый с полосой</td><td>БЕЛ·П</td></tr>
+            <tr><td>7</td><td>Красный</td><td>КРС</td><td>19</td><td>Красный с полосой</td><td>КРС·П</td></tr>
+            <tr><td>8</td><td>Чёрный</td><td>ЧРН</td><td>20</td><td>Чёрный с полосой</td><td>ЧРН·П</td></tr>
+            <tr><td>9</td><td>Жёлтый</td><td>ЖЛТ</td><td>21</td><td>Жёлтый с полосой</td><td>ЖЛТ·П</td></tr>
+            <tr><td>10</td><td>Фиолетовый</td><td>ФИО</td><td>22</td><td>Фиолетовый с полосой</td><td>ФИО·П</td></tr>
+            <tr><td>11</td><td>Розовый</td><td>РОЗ</td><td>23</td><td>Розовый с полосой</td><td>РОЗ·П</td></tr>
+            <tr><td>12</td><td>Бирюзовый</td><td>БИР</td><td>24</td><td>Бирюзовый с полосой</td><td>БИР·П</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin:.75rem 0 0">Цвет никогда не остаётся один: рядом номер и подпись. Так инструмент работает для дальтоников и при чёрно-белой печати.</p>
+    </section>
+
+    <section class="band">
+      <h2>Схема и работа с ней</h2>
+      <figure class="shot">
+        <div class="frame">
+          <img src="{{base}}/shots/05-splice-editor.png" alt="Редактор сварок: выбор волокон в двух кабелях" width="1600" height="900" loading="lazy">
+        </div>
+        <figcaption>Редактор сварок</figcaption>
+      </figure>
+      <div class="md" data-md>
+{{readmeFeatures}}
+      </div>
+    </section>
+
+    <section class="band">
+      <h2>Проверка схемы</h2>
+      <div class="cols two">
+        <figure class="shot">
+          <div class="frame">
+            <img src="{{base}}/shots/07-check.png" alt="Валидатор схемы: замечания и ошибки" width="1600" height="900" loading="lazy">
+          </div>
+          <figcaption>Валидатор: замечания и ошибки</figcaption>
+        </figure>
+        <div>
+          <p>Проверка запускается перед печатью документа и находит то, что глазами не видно в большой муфте:</p>
+          <ul>
+            <li>волокно сварено дважды;</li>
+            <li>две муфты с одним адресом;</li>
+            <li>кассета переполнена;</li>
+            <li>затухание выше разумного;</li>
+            <li>кабель без единой сварки.</li>
+          </ul>
+          <p class="sub">Замечания не мешают работать: они показываются списком и ведут к нужной муфте.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <h2>Что дальше</h2>
+      <div class="cols three">
+        <div class="card"><h3>Офлайн-режим</h3><p>PWA: запись в IndexedDB и досылка при появлении связи.</p></div>
+        <div class="card"><h3>Версии схемы</h3><p>«Как было / как стало» для переварок и сдачи объекта.</p></div>
+        <div class="card"><h3>Материалы</h3><p>Кассеты, гильзы, пигтейлы и сплиттеры в одном учёте.</p></div>
+      </div>
+      <p class="sub" style="margin-top:.875rem">Полный список планов — в README репозитория.</p>
+    </section>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

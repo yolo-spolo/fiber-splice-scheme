@@ -16,3 +16,5 @@ coverage
 .DS_Store
 *.log
 docker-compose.override.yml
+
+site-dist
