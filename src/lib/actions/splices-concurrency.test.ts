@@ -5,6 +5,7 @@ const fiberFindUnique = vi.fn();
 const fiberFindMany = vi.fn();
 const cableFindMany = vi.fn();
 const transaction = vi.fn();
+const executeRaw = vi.fn();
 const queryRaw = vi.fn();
 const spliceFindFirst = vi.fn();
 const spliceFindMany = vi.fn();
@@ -50,12 +51,30 @@ describe("атомарная защита создания сварок", () => 
     resolveEditor.mockResolvedValue(owner);
     transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
+        $executeRaw: executeRaw,
+        // Prisma cannot deserialize `pg_advisory_xact_lock`, which returns
+        // `void`: `$queryRaw` fails with P2010 while `$executeRaw` works.
+        // Reaching this mock means the lock went through the wrong method.
         $queryRaw: queryRaw,
         splice: { findFirst: spliceFindFirst, findMany: spliceFindMany, create: spliceCreate },
         fiber: { updateMany: fiberUpdateMany },
       }),
     );
-    queryRaw.mockResolvedValue([]);
+    executeRaw.mockResolvedValue(0);
+    queryRaw.mockRejectedValue(new Error("Failed to deserialize column of type 'void'"));
+  });
+
+  it("берёт блокировку через $executeRaw, потому что $queryRaw не читает void", async () => {
+    fiberFindUnique.mockResolvedValueOnce(fiber("fiber-a", "A")).mockResolvedValueOnce(fiber("fiber-b", "B"));
+    spliceFindFirst.mockResolvedValue(null);
+    spliceCreate.mockResolvedValue({ id: "splice-new" });
+    fiberUpdateMany.mockResolvedValue({ count: 2 });
+
+    await createSplice(form({ closureId: CLOSURE_ID, fiberAId: "fiber-a", fiberBId: "fiber-b" }));
+
+    expect(queryRaw).not.toHaveBeenCalled();
+    expect(executeRaw).toHaveBeenCalledTimes(2);
+    expect(spliceCreate).toHaveBeenCalledTimes(1);
   });
 
   it("отклоняет обратную пару, появившуюся перед записью после ожидания блокировки", async () => {
@@ -71,7 +90,7 @@ describe("атомарная защита создания сварок", () => 
       createSplice(form({ closureId: CLOSURE_ID, fiberAId: "fiber-a", fiberBId: "fiber-b" })),
     ).resolves.toEqual({ error: "Волокно уже сварено: B М1 В1 ↔ A М1 В1" });
 
-    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(executeRaw).toHaveBeenCalledTimes(2);
     expect(spliceFindFirst).toHaveBeenCalledWith({
       where: {
         OR: [{ fiberAId: { in: ["fiber-a", "fiber-b"] } }, { fiberBId: { in: ["fiber-a", "fiber-b"] } }],
@@ -95,7 +114,7 @@ describe("атомарная защита создания сварок", () => 
       error: "Нет свободных пар для прямой сварки",
     });
 
-    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(executeRaw).toHaveBeenCalledTimes(2);
     expect(spliceFindMany).toHaveBeenCalledTimes(1);
     expect(spliceCreate).not.toHaveBeenCalled();
   });

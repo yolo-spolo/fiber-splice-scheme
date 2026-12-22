@@ -36,10 +36,14 @@ class SpliceConflictError extends Error {}
  * splice-creation path takes the same locks in a stable order before it reads
  * existing splices or writes a new one. hash collisions can only serialize
  * unrelated work; they cannot admit an invalid splice.
+ *
+ * `$executeRaw`, not `$queryRaw`: the lock function returns `void`, and Prisma
+ * refuses to deserialize a `void` column (P2010). The command runs either way,
+ * but `$queryRaw` turns a successful lock into a failed action.
  */
 async function lockFibersForSplicing(tx: Prisma.TransactionClient, fiberIds: string[]) {
   for (const fiberId of [...new Set(fiberIds)].sort()) {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${fiberId}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${fiberId}))`;
   }
 }
 
