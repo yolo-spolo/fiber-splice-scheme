@@ -7,6 +7,12 @@ import { resolveEditor } from "@/lib/edit-access";
 import { logHistory } from "@/lib/history";
 import { editClosureRecord } from "./guard";
 
+const updateCassetteSchema = z.object({
+  id: z.string().min(1),
+  capacity: z.number().int().min(1).max(96),
+  label: z.string().trim().max(80).optional(),
+});
+
 export async function createCassette(formData: FormData) {
   const shareToken = String(formData.get("shareToken") ?? "") || null;
   const auth = await resolveEditor(shareToken, String(formData.get("closureId") ?? ""));
@@ -59,7 +65,10 @@ export async function updateCassette(
   label?: string,
   shareToken?: string | null,
 ) {
-  const nextLabel = label?.trim() || null;
+  const parsed = updateCassetteSchema.safeParse({ id, capacity, label });
+  if (!parsed.success) return { error: "Проверьте параметры кассеты" };
+
+  const nextLabel = parsed.data.label || null;
   return editClosureRecord({
     shareToken,
     notFound: "Кассета не найдена",

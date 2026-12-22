@@ -53,6 +53,9 @@ function parseCoordPair(
 }
 
 export async function createClosure(formData: FormData) {
+  // Создание муфты меняет состав объекта, поэтому edit-ссылки для него недостаточно.
+  if (!(await hasValidSession())) return { error: "Создавать муфты может только владелец" };
+
   const parsed = closureSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Проверьте поля" };
   const d = parsed.data;

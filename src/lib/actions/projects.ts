@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { hasValidSession } from "@/lib/session";
 
 const projectSchema = z.object({
   name: z.string().trim().min(1, "Укажите название объекта").max(200),
@@ -19,6 +20,8 @@ function emptyToNull(v?: string) {
 }
 
 export async function createProject(formData: FormData) {
+  if (!(await hasValidSession())) return { error: "Создавать объекты может только владелец" };
+
   const parsed = projectSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Проверьте поля" };
@@ -37,6 +40,8 @@ export async function createProject(formData: FormData) {
 }
 
 export async function updateProject(id: string, formData: FormData) {
+  if (!(await hasValidSession())) return { error: "Редактировать объекты может только владелец" };
+
   const parsed = projectSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Проверьте поля" };
   await prisma.project.update({
@@ -54,6 +59,8 @@ export async function updateProject(id: string, formData: FormData) {
 }
 
 export async function deleteProject(id: string) {
+  if (!(await hasValidSession())) return { error: "Удалять объекты может только владелец" };
+
   await prisma.project.delete({ where: { id } });
   revalidatePath("/");
   redirect("/");
