@@ -1,0 +1,76 @@
+name: Pages
+
+# Сайт проекта на GitHub Pages: https://yolo-spolo.github.io/fiber-splice-scheme/
+#
+# Собирается из исходников репозитория: страницы в site/, установка и
+# обновления — из README.md и CHANGELOG.md, кадры — из docs/screenshots.
+# Поэтому сайт не может разойтись с проектом: правка README или CHANGELOG
+# доезжает до него на следующем пуше в main.
+#
+# Выкладка только из main и только вручную или пушем, который задел источник
+# сайта: иначе каждый коммит в код пересобирал бы статику впустую.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/site/**"
+      - "docs/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Публикация не должна идти параллельно: два прогона спорили бы за один и тот
+# же артефакт Pages. Прерывать уже идущую выкладку нельзя — оставим очередь.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci
+
+      # Сайт лежит в подкаталоге /fiber-splice-scheme/: без префикса ссылки
+      # на стили и страницы уехали бы в корень github.io.
+      - name: Сборка сайта
+        env:
+          SITE_BASE: /${{ github.event.repository.name }}
+        run: npm run site:check
+
+      - name: Тесты сборки сайта
+        run: npx vitest run scripts/site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

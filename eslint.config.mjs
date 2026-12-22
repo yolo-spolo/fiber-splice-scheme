@@ -33,6 +33,8 @@ const config = [
       "src/generated/**",
       // Снимки страниц и временные файлы прогонов.
       "e2e/screenshots/**",
+      // Собранный сайт: статика, а не исходники.
+      "site-dist/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

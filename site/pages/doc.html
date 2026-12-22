@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru" data-page="docs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} — Схема сварок</title>
+  <meta name="description" content="{{summary}}">
+  <link rel="canonical" href="{{siteUrl}}/docs/index.html">
+  <meta property="og:title" content="{{title}} — Схема сварок">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () { try { var t = localStorage.getItem("site-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <div class="page-head">
+      <p class="eyebrow"><a href="{{base}}/docs/index.html" style="color:inherit;text-decoration:none">документация</a></p>
+      <h1>{{title}}</h1>
+      <p class="lead">{{summary}}</p>
+    </div>
+
+    <section class="band md" data-md>
+{{body}}
+    </section>
+
+    <div class="band cols two">
+      <div>{{prev}}</div>
+      <div style="text-align:right">{{next}}</div>
+    </div>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

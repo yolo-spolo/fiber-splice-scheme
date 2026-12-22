@@ -29,6 +29,9 @@
     "deploy": "node scripts/deploy.mjs",
     "demo:data": "tsx --env-file-if-exists=.env scripts/demo-data.ts",
     "screenshots": "node scripts/screenshots.mjs",
+    "site": "node scripts/site/build.mjs && node scripts/site/preview.mjs",
+    "site:build": "node scripts/site/build.mjs",
+    "site:check": "node scripts/site/build.mjs --check",
     "db:studio": "prisma studio",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -51,6 +54,7 @@
     "@types/react-dom": "19.0.3",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.1.6",
+    "marked": "^18.4.4",
     "playwright": "^1.49.1",
     "postcss": "8.5.1",
     "prisma": "6.3.1",

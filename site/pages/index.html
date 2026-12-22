@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru" data-page="home">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Схема сварок — учёт оптических сварок в муфтах</title>
+  <meta name="description" content="Объект, муфты, кабели и волокна: сварка в два касания, проверка схемы, документ A4 и ссылка для заказчика. Установка через Docker Compose.">
+  <link rel="canonical" href="{{siteUrl}}/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Схема сварок — схема, фото и документ для заказчика">
+  <meta property="og:description" content="Учёт оптических сварок в муфтах: сварка в два касания, документ A4 и публичная ссылка. Ставится на свой сервер одной командой.">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="application/rss+xml" title="Обновления «Схемы сварок»" href="{{base}}/feed.xml">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("site-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+      } catch (error) {}
+    })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <section class="page-head" aria-labelledby="hero-title">
+      <div class="cols two">
+        <div>
+          <p class="eyebrow">учёт сварок в муфтах</p>
+          <h1 id="hero-title">Схема сварок, которую можно распечатать и подписать</h1>
+          <p class="lead">Объект, муфты, кабели и волокна. Сварка в два касания, документ A4 и ссылка для заказчика — в одном приложении на вашем сервере.</p>
+          <div class="btn-row">
+            <a class="btn" href="{{base}}/install.html">Установить за три команды</a>
+            <a class="btn ghost" href="{{base}}/document.html">Пример документа</a>
+          </div>
+        </div>
+        <figure class="shot">
+          <div class="frame">
+            <img src="{{base}}/shots/06-splice-scheme.png" alt="Схема сварок в редакторе: два кабеля и сварочные соединения" width="1600" height="900" fetchpriority="high">
+          </div>
+          <figcaption>Схема сварок в редакторе</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="facts">
+      <div class="fact">
+        <span class="num">01</span>
+        <b>Сварка в два касания</b>
+        <p>Волокно здесь, волокно там — кассета, тип и затухание сразу.</p>
+      </div>
+      <div class="fact">
+        <span class="num">02</span>
+        <b>Цвет жилы = номер</b>
+        <p>ГОСТ, DIN или все белые; вторая дюжина «с полосой».</p>
+      </div>
+      <div class="fact">
+        <span class="num">03</span>
+        <b>Проверка схемы</b>
+        <p>Двойные сварки, переполнение кассет, завышенное затухание.</p>
+      </div>
+    </div>
+
+    <section class="band" aria-labelledby="demo-title">
+      <h2 id="demo-title">Попробуйте сварку</h2>
+      <p class="sub">Макет повторяет редактор: цвета жил по стандарту, сварка — два нажатия, кассета заполняется.</p>
+      <div class="demo" data-demo>
+        <div class="demo-toolbar">
+          <div class="segmented" role="group" aria-label="Цветовка жил">
+            <button type="button" data-scheme="TIA598" aria-pressed="true">ГОСТ / TIA</button>
+            <button type="button" data-scheme="DIN" aria-pressed="false">DIN / VDE</button>
+            <button type="button" data-scheme="ALL_WHITE" aria-pressed="false">Все белые</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Дюжина цветов">
+            <button type="button" data-striped="false" aria-pressed="true">1–12</button>
+            <button type="button" data-striped="true" aria-pressed="false">13–24</button>
+          </div>
+          <button class="theme-toggle spacer" type="button" data-demo-reset>Очистить</button>
+        </div>
+
+        <div class="cables">
+          <div class="cable" data-cable="a">
+            <h4><span>ТЕСТ-A · 12 волокон</span><span>кассета К-1</span></h4>
+            <div class="fibers" role="group" aria-label="Волокна кабеля ТЕСТ-A"></div>
+          </div>
+          <div class="joint">
+            <div class="eyebrow" style="font-size:.5625rem">сварок: <span data-demo-count>0</span> / 6</div>
+            <div class="meter" data-meter role="progressbar" aria-label="Заполнение кассеты" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><span></span></div>
+            <div data-joints></div>
+          </div>
+          <div class="cable" data-cable="b">
+            <h4><span>ТЕСТ-B · 12 волокон</span><span>кассета К-1</span></h4>
+            <div class="fibers" role="group" aria-label="Волокна кабеля ТЕСТ-B"></div>
+          </div>
+        </div>
+        <p class="sub" data-demo-status role="status" aria-live="polite" style="margin:.75rem 0 0">Нажмите волокно в одном кабеле, затем в другом.</p>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="how-title">
+      <h2 id="how-title">Как это работает</h2>
+      <p class="sub">Пять шагов от кабеля до подписанного документа.</p>
+      <div class="cols two">
+        <ol class="steps">
+          <li><i>01</i><span><b>Объект и муфты</b><span>Адрес муфты — он же её имя в списках.</span></span></li>
+          <li><i>02</i><span><b>Кабели и волокна</b><span>Ёмкость, модули, цветовка по стандарту.</span></span></li>
+          <li><i>03</i><span><b>Сварка</b><span>Два нажатия, кассета и затухание.</span></span></li>
+        </ol>
+        <ol class="steps" start="4">
+          <li><i>04</i><span><b>Проверка</b><span>Замечания и ошибки до печати.</span></span></li>
+          <li><i>05</i><span><b>Документ или ссылка</b><span>A4 с QR либо доступ только для чтения.</span></span></li>
+          <li><i>—</i><span><a class="more" href="{{base}}/features.html">Возможности целиком →</a></span></li>
+        </ol>
+      </div>
+      <div class="card" style="margin-top:1rem">
+        <h3>Пример итогового документа</h3>
+        <p>Отдельная страница: лист A4 целиком, публичная схема и PDF. Без установки.</p>
+        <div class="btn-row"><a class="btn ghost" href="{{base}}/document.html">Открыть</a></div>
+      </div>
+    </section>
+
+    <section class="band cols two" aria-label="Установка и устройство">
+      <div>
+        <h2>Установка</h2>
+        <p class="sub">Нужен только Docker с Compose.</p>
+        <pre><code>curl -LO https://raw.githubusercontent.com/yolo-spolo/fiber-splice-scheme/main/compose.yaml
+docker compose up -d</code></pre>
+        <a class="more" href="{{base}}/install.html">Переменные, обновление, бэкап →</a>
+      </div>
+      <div>
+        <h2>Что важно для боевой работы</h2>
+        <p class="sub">Ничего лишнего в контуре.</p>
+        <table>
+          <tbody>
+            <tr><td>Ключи API</td><td>не нужны</td></tr>
+            <tr><td>Облако</td><td>база и фото рядом, в томах</td></tr>
+            <tr><td>Фото и ключи</td><td>остаются у вас</td></tr>
+            <tr><td>Лицензия</td><td>MIT</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="updates-title">
+      <h2 id="updates-title">Обновления</h2>
+      <p class="sub">Каждый выпуск: что добавилось, что исправлено, что сделать при обновлении.</p>
+      <div class="release-list" data-recent-releases></div>
+      <p style="margin:.75rem 0 0"><a class="more" href="{{base}}/updates.html">Все выпуски →</a></p>
+    </section>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

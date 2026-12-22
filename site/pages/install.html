@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru" data-page="install">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Установка через Docker Compose — Схема сварок</title>
+  <meta name="description" content="Установка «Схемы сварок» в три команды: нужен только Docker с Compose. Переменные, тома, обновление и откат, бэкап, сброс пароля.">
+  <link rel="canonical" href="{{siteUrl}}/install.html">
+  <meta property="og:title" content="Установка «Схемы сварок» за три команды">
+  <meta property="og:description" content="Один compose.yaml, ноль обязательных переменных, база поднимается рядом.">
+  <meta property="og:image" content="{{siteUrl}}/og.png">
+  <link rel="icon" href="{{base}}/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}/assets/site.css">
+  <script>
+    (function () { try { var t = localStorage.getItem("site-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<!--include:header-->
+
+<main id="main">
+  <div class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">docker compose</p>
+      <h1>Установка</h1>
+      <p class="lead">Нужен только Docker с Compose: ни git, ни Node.js, ни сборки, обязательных переменных нет. Приложение ставится из готового образа, база поднимается рядом.</p>
+      <p class="sub" style="margin:.75rem 0 0">Раздел собирается из README репозитория: команды здесь те же, что в файле.</p>
+    </div>
+
+    <section class="band" id="start">
+      <h2>Три команды</h2>
+      <pre><code>sudo mkdir -p /opt/fiber-splice-scheme &amp;&amp; sudo chown "$USER" /opt/fiber-splice-scheme &amp;&amp; cd /opt/fiber-splice-scheme
+curl -LO https://raw.githubusercontent.com/yolo-spolo/fiber-splice-scheme/main/compose.yaml
+docker compose up -d</code></pre>
+      <p>Откройте <strong>http://localhost:3000</strong> — приложение само предложит придумать пароль, минимум 8 символов.</p>
+      <div class="cols two">
+        <div class="card">
+          <h3>Проверить, что поднялось</h3>
+          <pre><code>docker compose ps -a
+docker compose logs -f app</code></pre>
+          <p><code>app</code> и <code>db</code> — <code>healthy</code>, <code>init</code> — <code>Exited (0)</code>: короткая служба, которая один раз создаёт пароль базы.</p>
+        </div>
+        <div class="card">
+          <h3>Если образ не скачивается</h3>
+          <pre><code>docker compose pull
+docker login ghcr.io</code></pre>
+          <p>Ответ <code>unauthorized</code> значит, что пакет в GHCR ещё приватен: вход нужен с токеном, у которого есть <code>read:packages</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="vars">
+      <h2>Переменные</h2>
+      <p class="sub">Все три необязательны — без них установка работает. Таблица повторяет раздел README, поэтому расхождений с репозиторием нет.</p>
+      <table>
+        <thead><tr><th>Переменная</th><th>По умолчанию</th><th>Зачем</th></tr></thead>
+        <tbody>
+          <tr><td>APP_PORT</td><td>3000</td><td>порт сайта на хосте</td></tr>
+          <tr><td>APP_URL</td><td>http://localhost:&lt;APP_PORT&gt;</td><td>внешний адрес: QR, публичные ссылки, флаг Secure у куки</td></tr>
+          <tr><td>IMAGE_TAG</td><td>latest</td><td>тег образа: номерная версия закрепляет релиз, <code>edge</code> — последняя разработка</td></tr>
+        </tbody>
+      </table>
+      <div class="note" style="margin-top:.75rem">
+        <strong>Другой порт — одна переменная.</strong> <code>APP_PORT=8080 docker compose up -d</code>, и впишите его в <code>.env</code> рядом с <code>compose.yaml</code>: Compose читает файл сам, иначе следующая команда без переменной вернёт сайт на 3000.
+      </div>
+      <div class="note">
+        <strong>Если указать <code>https://</code> для HTTP-адреса,</strong> браузер молча выбросит куку и после входа снова покажет пароль.
+      </div>
+    </section>
+
+    <section class="band" id="volumes">
+      <h2>Что где лежит</h2>
+      <table>
+        <thead><tr><th>Что</th><th>Том</th></tr></thead>
+        <tbody>
+          <tr><td>…_appdata</td><td>фото муфт и ключ подписи сессий</td></tr>
+          <tr><td>…_pgdata</td><td>база PostgreSQL</td></tr>
+          <tr><td>…_dbsecret</td><td>пароль базы; пара к <code>pgdata</code></td></tr>
+        </tbody>
+      </table>
+      <p class="sub">Имя проекта закреплено в <code>compose.yaml</code>, поэтому тома называются одинаково из любого каталога и установку можно переносить. Наружу публикуется только сайт.</p>
+    </section>
+
+    <section class="band" id="update">
+      <h2>Обновление и откат</h2>
+      <pre><code>docker compose pull
+docker compose up -d</code></pre>
+      <p><code>pull</code> забирает новый образ, <code>up -d</code> пересоздаёт контейнер; тома не трогаются — фото, база, пароль базы и сессии остаются на месте.</p>
+      <div class="cols two">
+        <div class="card">
+          <h3>Проверка после обновления</h3>
+          <p><code>/login</code> отвечает 200, а <code>docker compose ps</code> показывает <code>app</code> и <code>db</code> как <code>healthy</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Откат на прежнюю версию</h3>
+          <pre><code>IMAGE_TAG=&lt;прежняя версия&gt; docker compose up -d</code></pre>
+        </div>
+      </div>
+      <p class="sub">Полный раздел обновления — в <a href="https://github.com/yolo-spolo/fiber-splice-scheme/blob/main/README.md#-%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5">README репозитория</a>.</p>
+      <div class="note" style="margin-top:.75rem">
+        <strong>Перед обновлением сделайте бэкап.</strong> Схему база приводит к новой версии миграциями при каждом старте контейнера; они идут по порядку и сами данные не удаляют, но миграция с осознанным удалением столбца выполнит это у всех. Копия — единственный способ вернуться.
+      </div>
+    </section>
+
+    <div class="md" data-md>
+{{readmeBackup}}
+    </div>
+
+    <div class="md" data-md>
+{{readmePassword}}
+    </div>
+
+    <div class="md" data-md>
+{{readmeRemove}}
+    </div>
+
+    <div class="md" data-md>
+{{readmeSecurity}}
+    </div>
+
+    <section class="band">
+      <h2>Подробнее</h2>
+      <div class="cols three">
+        <div class="card"><h3>HTTPS</h3><p><a href="{{base}}/docs/https.html">Свой домен и сертификат</a>: тот же compose, только с Caddy впереди.</p></div>
+        <div class="card"><h3>Бэкап по таймеру</h3><p><a href="{{base}}/docs/backup.html">Ежедневная копия базы и фото</a>, хранение и проверка.</p></div>
+        <div class="card"><h3>Мониторинг</h3><p><a href="{{base}}/docs/monitoring.html">Проверка каждые пять минут</a> и задача в GitHub, если сайт упал.</p></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!--include:footer-->
+<script src="{{base}}/assets/site.js" defer></script>
+</body>
+</html>

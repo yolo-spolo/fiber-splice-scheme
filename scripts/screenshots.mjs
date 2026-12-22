@@ -1,11 +1,17 @@
 /**
- * Скриншоты для README. Запуск:
+ * Скриншоты для README и сайта. Запуск:
  *
  *   npm run demo:data        # один раз: объект, муфта, кабели, фото
- *   npm run screenshots      # сервер должен быть уже запущен
+ *   PUBLIC_TOKEN=<токен> npm run screenshots   # сервер уже запущен
  *
  * Пишет PNG в docs/screenshots. Адрес берётся из BASE_URL, пароль — из
  * AUTH_PASSWORD, как и у e2e-скриптов.
+ *
+ * Пропорции кадров — часть контракта сайта: десктоп строго 16:9 (окно
+ * 1600×900), телефон строго 9:16 (414×736). Документ A4 и публичная
+ * страница — длинные листы, их снимаем целиком (fullPage): это не 16:9 и
+ * обрезать их нельзя. В конце прогон сверяет размеры и падает, если кадр
+ * вышел из пропорции: иначе сайт обрежет нужное.
  */
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
@@ -26,7 +32,11 @@ await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 
-async function newPage(viewport = { width: 1440, height: 1000 }) {
+// Окна съёмки: десктоп 1600×900 (16:9), телефон 414×736 (9:16).
+const DESKTOP = { width: 1600, height: 900 };
+const PHONE = { width: 414, height: 736 };
+
+async function newPage(viewport = DESKTOP) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
@@ -61,11 +71,11 @@ async function shoot(page, name, options = {}) {
 const { context, page } = await newPage();
 await login(page);
 
-await shoot(page, "01-objects", { clip: { x: 0, y: 0, width: 1440, height: 480 } });
+await shoot(page, "01-objects");
 
 await page.click("text=ЖК «Северный», корпус 3");
 await page.waitForURL(/\/projects\//);
-await shoot(page, "02-project", { clip: { x: 0, y: 0, width: 1440, height: 480 } });
+await shoot(page, "02-project");
 
 await page.click("text=№12");
 await page.waitForURL(/\/closures\//);
@@ -97,6 +107,7 @@ await page.waitForTimeout(300);
 // Редактор сварок: снимок рабочей области без шапки муфты
 await page.goto(`${BASE}/closures/${closureId}/splice`);
 await page.waitForSelector("text=Прямая сварка");
+await page.waitForTimeout(500);
 await shoot(page, "05-splice-editor");
 console.log("✓ 05-splice-editor.png");
 
@@ -106,7 +117,8 @@ await page.waitForTimeout(600);
 const schemeCard = page.locator("figure", { hasText: "Кассета 1 — Нижняя" }).first();
 await schemeCard.scrollIntoViewIfNeeded();
 await page.waitForTimeout(300);
-await schemeCard.screenshot({ path: `${OUT}/06-splice-scheme.png` });
+// Окно целиком, а не сам элемент: кадр должен быть 16:9, как остальные.
+await page.screenshot({ path: `${OUT}/06-splice-scheme.png` });
 console.log("✓ 06-splice-scheme.png");
 
 // Проверка схемы
@@ -137,12 +149,12 @@ await shoot(page, "10-document", { fullPage: true });
 // Справочники
 await page.goto(`${BASE}/settings`);
 await page.waitForSelector("text=Палитра волокон");
-await shoot(page, "11-settings", { clip: { x: 0, y: 0, width: 1440, height: 900 } });
+await shoot(page, "11-settings");
 
 // Публичная страница без авторизации
 const publicToken = process.env.PUBLIC_TOKEN;
 if (publicToken) {
-  const anon = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  const anon = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 2, locale: "ru-RU" });
   const anonPage = await anon.newPage();
   await anonPage.goto(`${BASE}/s/${publicToken}`);
   await anonPage.waitForTimeout(900);
@@ -154,7 +166,7 @@ if (publicToken) {
 await context.close();
 
 // ─── Мобильный вид ──────────────────────────────────────────────────────────
-const mobile = await newPage({ width: 390, height: 844 });
+const mobile = await newPage(PHONE);
 await login(mobile.page);
 await mobile.page.goto(`${BASE}/closures/${closureId}/splice`);
 await mobile.page.waitForSelector("text=Прямая сварка");
@@ -167,14 +179,29 @@ await mobile.context.close();
 await browser.close();
 
 // Ужимаем до 1600 px по ширине: на GitHub крупнее не нужно, а вес падает втрое.
-for (const name of await readdir(OUT)) {
+// Длинные листы (документ и публичная страница) не обрезаем и не растягиваем.
+const LONG = new Set(["10-document.png", "12-public.png"]);
+const wrong = [];
+for (const name of (await readdir(OUT)).sort()) {
   if (!name.endsWith(".png")) continue;
   const file = path.join(OUT, name);
-  const meta = await sharp(file).metadata();
+  let meta = await sharp(file).metadata();
   if ((meta.width ?? 0) > 1600) {
     const buffer = await sharp(file).resize({ width: 1600 }).png({ compressionLevel: 9 }).toBuffer();
     await sharp(buffer).toFile(file);
+    meta = await sharp(file).metadata();
   }
+  const ratio = (meta.width ?? 0) / (meta.height ?? 1);
+  const expected = LONG.has(name) ? null : name === "13-mobile-scheme.png" ? 9 / 16 : 16 / 9;
+  if (expected !== null && Math.abs(ratio - expected) > 0.01) {
+    wrong.push(`${name}: ${meta.width}×${meta.height} — ${ratio.toFixed(3)}, ожидалось ${expected.toFixed(3)}`);
+  }
+}
+
+if (wrong.length) {
+  console.error("Кадры не в пропорции:");
+  for (const line of wrong) console.error(`  ${line}`);
+  process.exit(1);
 }
 
 console.log(`\nГотово: ${OUT}`);
