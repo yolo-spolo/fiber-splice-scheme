@@ -59,7 +59,12 @@ jobs:
       - name: Тесты сборки сайта
         run: npx vitest run scripts/site
 
+      # enablement: если Pages ещё не включён в настройках репозитория,
+      # шаг включит его сам (источник — GitHub Actions). Без этого первый
+      # запуск падает с «Get Pages site failed».
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
