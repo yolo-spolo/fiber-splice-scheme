@@ -3,7 +3,7 @@
  *
  * Сайт печатает обновления из CHANGELOG.md, поэтому ошибка разбора — это
  * неверная история версий на публичной странице. Тесты держат контракт:
- * все выпуски на месте, у каждого дата, «Не выпущено» на сайт не попадает.
+ * все релизы на месте, у каждого дата, «Не выпущено» на сайт не попадает.
  */
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
@@ -13,7 +13,7 @@ import { parseChangelog, publishedReleases, sections } from "./content.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
 describe("CHANGELOG", () => {
-  it("разбирает каждый выпуск с версией и датой", async () => {
+  it("разбирает каждый релиз с версией и датой", async () => {
     const markdown = await readFile(path.join(ROOT, "CHANGELOG.md"), "utf8");
     const releases = parseChangelog(markdown);
     const headings = markdown.match(/^## \[[^\]]+\]/gm) ?? [];
@@ -42,7 +42,7 @@ describe("CHANGELOG", () => {
     expect(published.map((release) => release.version)).not.toContain("Не выпущено");
   });
 
-  it("у выпуска сохраняются разделы «Добавлено», «Исправлено» и соседние", async () => {
+  it("у релиза сохраняются разделы «Добавлено», «Исправлено» и соседние", async () => {
     const markdown = await readFile(path.join(ROOT, "CHANGELOG.md"), "utf8");
     const [latest] = publishedReleases(parseChangelog(markdown));
     expect(latest.parts.length).toBeGreaterThan(0);

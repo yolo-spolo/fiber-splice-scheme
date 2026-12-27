@@ -12,7 +12,18 @@ PR идут два одинаковых прогона.
 `main` (`strict: true`), прямой push владельца проверки не блокируют
 (`enforce_admins: false`).
 
-### `check` — типы, тесты, линт, сборка
+### `check` — типы, тесты, сайт, линт, сборка
+
+Порядок шагов в джобе: зависимости → `npx prisma migrate deploy` → сверка
+схемы и миграций → проверка `.env.example` → `npm test` → **«Сборка сайта и
+проверка ссылок»** (`npm run site:check`) → линт → `npm run build`.
+
+Шаг сайта стоит между юнит-тестами и линтом: он собирает статический сайт из
+`README.md`, `CHANGELOG.md`, `docs/` и `site/`; `checkLinks` в
+`scripts/site/build.mjs` роняет сборку при битой внутренней ссылке или якоре.
+Ошибку разбора CHANGELOG ловят тесты `scripts/site/content.test.mjs` — они
+входят в `npm test` того же `check`. Шаг занимает секунды, поэтому стоит до
+долгих линта и сборки приложения: сломанная страница видна до выкладки.
 
 Одна неочевидная ступень: `.env.example` копируется в `.env`, и `npm run
 setup:check` **обязан** на нём упасть. Прошёл — значит, в шаблоне лежат рабочие
@@ -54,6 +65,33 @@ setup:check` **обязан** на нём упасть. Прошёл — зна�
 
 ```bash
 gh run list --limit 3
+gh run view <id> --log-failed
+```
+
+## Сайт проекта (`.github/workflows/pages.yml`)
+
+Статический сайт собирается из `site/`, `scripts/site/`, `README.md`,
+`CHANGELOG.md` и `docs/` (кадры — `docs/screenshots`) и публикуется на GitHub
+Pages в подкаталог `/fiber-splice-scheme/`
+(`https://yolo-spolo.github.io/fiber-splice-scheme/`).
+
+- **Когда запускается:** push в `main`, если затронуты `site/**`,
+  `scripts/site/**`, `docs/**`, `README.md`, `CHANGELOG.md`, `package.json`,
+  `package-lock.json` или сам `pages.yml`; плюс вручную
+  (`workflow_dispatch`). Пуш в код сайт не пересобирает.
+- **Job `build`:** `npm ci`, `npm run site:check` с
+  `SITE_BASE=/${{ github.event.repository.name }}` (префикс подкаталога, без
+  него стили и страницы уехали бы в корень github.io), `npx vitest run
+  scripts/site`, затем артефакт `site-dist` через `actions/upload-pages-artifact`.
+- **Job `deploy`:** `needs: build`, `actions/deploy-pages` в окружение
+  `github-pages`. Выкладки не пересекаются (`concurrency: pages`, идущая не
+  отменяется).
+
+Автовыкладка при пуше в `main` — принятый порядок, не ошибка: после мержа в
+main сайт обновляется сам, без ручного запуска.
+
+```bash
+gh run list --workflow pages.yml --limit 3
 gh run view <id> --log-failed
 ```
 

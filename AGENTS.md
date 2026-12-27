@@ -2,7 +2,9 @@
 
 Проект: учёт оптических сварок в муфтах. Next.js 15 + TypeScript +
 Prisma/PostgreSQL. Подробности — `README.md`, история версий — `CHANGELOG.md`,
-язык проекта — `GLOSSARY.md`.
+язык проекта — `GLOSSARY.md`. Статический сайт проекта собирается из `site/`
+(страницы, части, стили) и `scripts/site/` (сборка, разбор README/CHANGELOG,
+тесты).
 
 ## Боевые данные
 
@@ -140,6 +142,12 @@ IMAGE_TAG=<версия> docker compose pull && IMAGE_TAG=<версия> docker 
 юнит заберёт порт 4325 у compose-приложения. Скрипт годится только для
 запасного варианта без Docker (образец `deploy/fiber.service`, ADR
 `docs/adr/0001-deploy-by-directory-swap.md`).
+
+Сайт проекта — отдельная статика: он собирается из README, CHANGELOG и docs
+(`scripts/site/build.mjs`, вывод в `site-dist`) и выкладывается workflow
+`.github/workflows/pages.yml` на GitHub Pages при push в `main`; после мержа в
+main сайт обновляется сам. Локальный предпросмотр — `npm run site` на 3101;
+боевое приложение живёт на 4325 (compose) или 3000 — их не путать.
 
 ### Задачи и домен
 

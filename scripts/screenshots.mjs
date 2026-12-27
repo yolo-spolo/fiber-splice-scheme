@@ -7,17 +7,19 @@
  * Пишет PNG в docs/screenshots. Адрес берётся из BASE_URL, пароль — из
  * AUTH_PASSWORD, как и у e2e-скриптов.
  *
- * Пропорции кадров — часть контракта сайта: десктоп строго 16:9 (окно
- * 1600×900), телефон строго 9:16 (414×736). Документ A4 и публичная
- * страница — длинные листы, их снимаем целиком (fullPage): это не 16:9 и
- * обрезать их нельзя. В конце прогон сверяет размеры и падает, если кадр
- * вышел из пропорции: иначе сайт обрежет нужное.
+ * Пропорции кадров — часть контракта сайта, и живёт он в одном месте:
+ * scripts/site/shots.mjs. Десктоп строго 16:9 (окно 1600×900), телефон
+ * строго 9:16 (414×736). Документ A4 и публичная страница — длинные листы,
+ * их снимаем целиком (fullPage): это не 16:9 и обрезать их нельзя. В конце
+ * прогон сверяет размеры по тому же реестру и падает, если кадр вышел из
+ * пропорции: иначе сайт обрежет нужное.
  */
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { RATIOS, SHOTS, isTall, shotOf } from "./site/shots.mjs";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PASSWORD = process.env.AUTH_PASSWORD;
@@ -32,9 +34,11 @@ await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 
-// Окна съёмки: десктоп 1600×900 (16:9), телефон 414×736 (9:16).
-const DESKTOP = { width: 1600, height: 900 };
-const PHONE = { width: 414, height: 736 };
+// Окна съёмки берутся из реестра кадров: десктоп 1600×900 (16:9),
+// телефон 414×736 (9:16). Длинные листы снимаются окном десктопа (fullPage),
+// ширина им не важна — её задаёт обрезка при сборке сайта.
+const DESKTOP = shotOf("01-objects.png").size;
+const PHONE = shotOf("13-mobile-scheme.png").size;
 
 async function newPage(viewport = DESKTOP) {
   const context = await browser.newContext({
@@ -178,21 +182,25 @@ await mobile.context.close();
 
 await browser.close();
 
-// Ужимаем до 1600 px по ширине: на GitHub крупнее не нужно, а вес падает втрое.
-// Длинные листы (документ и публичная страница) не обрезаем и не растягиваем.
-const LONG = new Set(["10-document.png", "12-public.png"]);
 const wrong = [];
 for (const name of (await readdir(OUT)).sort()) {
   if (!name.endsWith(".png")) continue;
   const file = path.join(OUT, name);
   let meta = await sharp(file).metadata();
+  const shot = SHOTS.find((item) => item.file === name);
+  if (!shot) {
+    // Снимок не из реестра сайта: пропорция неизвестна, проверять нечего.
+    continue;
+  }
+  // Ужимаем до ширины кадра: на GitHub крупнее не нужно, а вес падает втрое.
+  // Длинные листы не обрезаем и не растягиваем — им задана только ширина.
   if ((meta.width ?? 0) > 1600) {
     const buffer = await sharp(file).resize({ width: 1600 }).png({ compressionLevel: 9 }).toBuffer();
     await sharp(buffer).toFile(file);
     meta = await sharp(file).metadata();
   }
   const ratio = (meta.width ?? 0) / (meta.height ?? 1);
-  const expected = LONG.has(name) ? null : name === "13-mobile-scheme.png" ? 9 / 16 : 16 / 9;
+  const expected = isTall(shot) ? null : RATIOS[shot.type];
   if (expected !== null && Math.abs(ratio - expected) > 0.01) {
     wrong.push(`${name}: ${meta.width}×${meta.height} — ${ratio.toFixed(3)}, ожидалось ${expected.toFixed(3)}`);
   }
