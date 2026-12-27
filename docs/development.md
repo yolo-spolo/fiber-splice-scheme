@@ -62,10 +62,16 @@ AUTH_PASSWORD='ваш-пароль' npm run screenshots
 ```bash
 npx tsc --noEmit
 npm test
+npm run site:check
 npm run build
 npm run e2e:seed
 node e2e/flow.mjs
 ```
+
+`npm run site:check` собирает статический сайт проекта в `site-dist` и проверяет
+все внутренние ссылки и якоря — битая ссылка роняет сборку с ненулевым кодом.
+С `SITE_BASE=/fiber-splice-scheme` та же проверка идёт для подкаталога GitHub
+Pages. Предпросмотр сайта на 3101 — `npm run site`.
 
 Сценарии берут адрес из `BASE_URL` (по умолчанию `http://127.0.0.1:3100`), пароль из
 `AUTH_PASSWORD`, снимки — из `SHOTS_DIR`. Полный список и порядок — в
@@ -85,6 +91,9 @@ src/lib/password.ts      scrypt и ревизия сессий
 src/lib/validate.ts      правила схемы
 src/components/document  шаблон документа для экрана и печати
 prisma/schema.prisma     модель данных
+site/                    страницы, части и стили статического сайта проекта
+scripts/site/            сборка сайта, разбор README/CHANGELOG, тесты сборки
+site-dist/               результат сборки сайта, в git не попадает
 scripts/                 env, демо-данные, скриншоты, бэкап
 compose.yaml             установка из готового образа и PostgreSQL
 docker-compose.dev.yml   только dev-база на 5433
@@ -144,7 +153,7 @@ Package settings → Danger Zone → Change visibility → Public**.
 `.github/workflows/ci.yml` запускается на push в `main` и на каждый PR. Required checks — две джобы:
 
 - **`check`** — зависимости, миграции, сверка схемы и миграций, проверка `.env.example`, `npm test`,
-  lint и build;
+  сборка сайта с проверкой ссылок (`npm run site:check`), линт и сборка приложения;
 - **`e2e`** — PostgreSQL, сборка, Chromium, cold start, seed и одиннадцать последовательных
   браузерных сценариев, включая PDF, ссылки, координаты, трассу и мобильный интерфейс.
 
