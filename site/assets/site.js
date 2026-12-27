@@ -138,9 +138,7 @@
         name: striped ? color.name + " с полосой" : color.name,
         hex: color.hex,
         short: striped ? color.short + "·П" : color.short,
-        striped: striped,
-        // На белом волокне подпись должна быть тёмной, иначе её не видно.
-        dark: index === 5 && !striped
+        striped: striped
       };
     });
   }
@@ -164,8 +162,9 @@
       button.setAttribute("aria-pressed", "false");
       button.innerHTML =
         "<span>" + fiberNumber(index) + "</span><small>" + color.short + "</small>";
-      if (color.dark) button.style.color = "#111";
-      else button.style.color = luminance(color.hex) > 0.6 ? "#111" : "#fff";
+      // Цвет подписи — по яркости жилы: на светлом (в том числе белом и
+      // «все белые») тёмный текст, на остальном светлый.
+      button.style.color = luminance(color.hex) > 0.6 ? "#111" : "#fff";
       if (color.striped) button.style.backgroundImage =
         "linear-gradient(115deg, transparent 42%, #111827 42%, #111827 58%, transparent 58%)";
       button.setAttribute(

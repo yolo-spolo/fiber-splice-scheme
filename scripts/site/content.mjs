@@ -104,11 +104,11 @@ export function firstHeading(markdown, fallback) {
 }
 
 export const DOC_PAGES = [
-  { slug: "https", file: "https", summary: "Свой домен и HTTPS: готовый комплект с Caddy." },
-  { slug: "backup", file: "backup", summary: "Копия по таймеру, хранение и проверка." },
-  { slug: "monitoring", file: "monitoring", summary: "Оповещение, если сайт упал." },
-  { slug: "systemd", file: "systemd", summary: "Запасной способ без Docker." },
-  { slug: "development", file: "development", summary: "Установка из исходников, тесты, образ." },
+  { slug: "https", summary: "Свой домен и HTTPS: готовый комплект с Caddy." },
+  { slug: "backup", summary: "Копия по таймеру, хранение и проверка." },
+  { slug: "monitoring", summary: "Оповещение, если сайт упал." },
+  { slug: "systemd", summary: "Запасной способ без Docker." },
+  { slug: "development", summary: "Установка из исходников, тесты, образ." },
 ];
 
 export async function loadContent() {
@@ -120,7 +120,7 @@ export async function loadContent() {
 
   const docs = [];
   for (const page of DOC_PAGES) {
-    const markdown = await read(`docs/${page.file}.md`);
+    const markdown = await read(`docs/${page.slug}.md`);
     docs.push({
       ...page,
       title: firstHeading(markdown, page.slug),

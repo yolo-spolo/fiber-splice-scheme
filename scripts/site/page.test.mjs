@@ -143,6 +143,7 @@ const allowedKeys = new Set([
   "nav_document",
   "content",
   "releases",
+  "recentReleases",
   "toc",
   "count",
   "readmeFeatures",

@@ -34,6 +34,8 @@ function arg(name) {
 }
 
 const OUT = path.resolve(ROOT, arg("out") ?? "site-dist");
+/** Публичный адрес сайта: один дефолт на сборку и шаблоны. */
+const DEFAULT_SITE_URL = "https://yolo-spolo.github.io/fiber-splice-scheme";
 const CHECK_LINKS = process.argv.includes("--check");
 
 /* ── Кадры ─────────────────────────────────────────────────────────────── */
@@ -81,8 +83,12 @@ async function buildShots() {
 
 /** Картинка для соцсетей: 1200×630, тот же бумажный характер, что у сайта. */
 async function buildOgImage(version) {
+  // Картинка 512×288 — та же пропорция 16:9, что у кадра 700×394, но
+  // помещается под заголовком: рамка с отступом 12 px занимает 536×312
+  // (низ на 588), подвал на 612 — кадр не наезжает на текст и не вылезает
+  // за 630.
   const base = await sharp(path.join(ROOT, "docs", "screenshots", "06-splice-scheme.png"))
-    .resize(700, 394, { fit: "cover", position: "top" })
+    .resize(512, 288, { fit: "cover", position: "top" })
     .toBuffer();
 
   const svg = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
@@ -91,14 +97,14 @@ async function buildOgImage(version) {
     <text x="72" y="150" font-family="DejaVu Serif, Georgia, serif" font-size="62" fill="#17211e">Схема сварок</text>
     <text x="72" y="206" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" fill="#5c6862">Схема, фото и документ для заказчика</text>
     <text x="72" y="252" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" fill="#0f766e">учёт оптических сварок в муфтах</text>
-    <g transform="translate(72,300)">
-      <rect x="0" y="0" width="640" height="290" fill="#fffdf8" stroke="#ddd6c7"/>
+    <g transform="translate(72,276)">
+      <rect x="0" y="0" width="536" height="312" fill="#fffdf8" stroke="#ddd6c7"/>
     </g>
     <text x="72" y="612" font-family="DejaVu Sans Mono, monospace" font-size="19" fill="#8a948d">v${escapeXml(version)} · MIT · docker compose</text>
   </svg>`;
 
   await sharp(Buffer.from(svg))
-    .composite([{ input: base, left: 84, top: 312 }])
+    .composite([{ input: base, left: 84, top: 288 }])
     .png({ compressionLevel: 9 })
     .toFile(path.join(OUT, "og.png"));
 }
@@ -118,12 +124,12 @@ async function withIncludes(html) {
   return html.replace(/<!--\s*include:([a-z0-9-]+)\s*-->/g, (_match, name) => map.get(name));
 }
 
-function valuesFor(page, content) {
+function valuesFor(name, content) {
   return {
     base: BASE,
     version: escapeXml(content.version),
-    siteUrl: content.siteUrl ?? "https://yolo-spolo.github.io/fiber-splice-scheme",
-    ...navMarkup(page),
+    siteUrl: content.siteUrl ?? DEFAULT_SITE_URL,
+    ...navMarkup(name),
   };
 }
 
@@ -265,8 +271,8 @@ function feed(content) {
     .map(
       (release) => `    <item>
       <title>Версия ${escapeXml(release.version)}</title>
-      <link>${siteUrl(content)}/updates.html#${anchor(release.version)}</link>
-      <guid isPermaLink="true">${siteUrl(content)}/updates.html#${anchor(release.version)}</guid>
+      <link>${content.siteUrl}/updates.html#${anchor(release.version)}</link>
+      <guid isPermaLink="true">${content.siteUrl}/updates.html#${anchor(release.version)}</guid>
       <pubDate>${new Date(`${release.date}T12:00:00Z`).toUTCString()}</pubDate>
       <description>${escapeXml(plain(release.summary || release.parts.map((p) => p.body).join(" "), 400))}</description>
     </item>`
@@ -277,7 +283,7 @@ function feed(content) {
 <rss version="2.0">
   <channel>
     <title>Схема сварок — обновления</title>
-    <link>${siteUrl(content)}/updates.html</link>
+    <link>${content.siteUrl}/updates.html</link>
     <description>Релизы «Схемы сварок»: учёт оптических сварок в муфтах.</description>
     <language>ru</language>
     <lastBuildDate>${new Date(`${updated}T12:00:00Z`).toUTCString()}</lastBuildDate>
@@ -285,10 +291,6 @@ ${items}
   </channel>
 </rss>
 `;
-}
-
-function siteUrl(content) {
-  return content.siteUrl;
 }
 
 /** Приоритет страницы в карте сайта: чем ближе к «купи/поставь», тем выше. */
@@ -316,7 +318,7 @@ function sitemap(content, written) {
     .filter((file) => file !== "404.html")
     .map(
       (file) =>
-        `  <url><loc>${siteUrl(content)}/${file === "index.html" ? "" : file}</loc><priority>${PRIORITIES[file] ?? "0.5"}</priority></url>`
+        `  <url><loc>${content.siteUrl}/${file === "index.html" ? "" : file}</loc><priority>${PRIORITIES[file] ?? "0.5"}</priority></url>`
     )
     .join("\n");
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -330,7 +332,7 @@ function robots(content) {
   return `User-agent: *
 Allow: /
 
-Sitemap: ${siteUrl(content)}/sitemap.xml
+Sitemap: ${content.siteUrl}/sitemap.xml
 `;
 }
 
@@ -369,13 +371,16 @@ async function checkLinks() {
       // Адрес от корня сайта (/assets/site.css) — это тот же каталог сборки.
       // На Pages сайт лежит в подкаталоге /<repo>/, поэтому префикс BASE
       // отрезаем: иначе проверка искала бы файлы в /fiber-splice-scheme/.
-      let rooted = filePart;
-      if (rooted.startsWith("/") && BASE && rooted.startsWith(`${BASE}/`)) {
-        rooted = rooted.slice(BASE.length);
+      let resolved;
+      if (filePart.startsWith("/")) {
+        let rooted = filePart;
+        if (BASE && rooted.startsWith(`${BASE}/`)) {
+          rooted = rooted.slice(BASE.length);
+        }
+        resolved = path.resolve(OUT, `.${decodeURI(rooted)}`);
+      } else {
+        resolved = path.resolve(path.dirname(file), decodeURI(filePart));
       }
-      const resolved = filePart.startsWith("/")
-        ? path.resolve(OUT, `.${decodeURI(rooted)}`)
-        : path.resolve(path.dirname(file), decodeURI(filePart));
       if (!existsSync(resolved)) {
         problems.push(`${relative}: нет файла ${target}`);
         continue;
@@ -402,7 +407,7 @@ async function main() {
   await mkdir(path.join(OUT, "docs"), { recursive: true });
 
   const content = await loadContent();
-  content.siteUrl = process.env.SITE_URL ?? "https://yolo-spolo.github.io/fiber-splice-scheme";
+  content.siteUrl = process.env.SITE_URL ?? DEFAULT_SITE_URL;
 
   const shots = await buildShots();
   await buildOgImage(content.version);
@@ -423,7 +428,10 @@ async function main() {
   // заголовка над ними, иначе на странице оказались бы два.
   const block = (title) => readmeBlock(content, title);
 
-  await writePage("index.html", await page("index", content));
+  await writePage(
+    "index.html",
+    await page("index", content, { recentReleases: recentReleases(content) })
+  );
   await writePage(
     "updates.html",
     await page("updates", content, {
@@ -464,17 +472,6 @@ async function main() {
 
   // Мелочи: стили, скрипт, иконка.
   await cp(path.join(SITE, "assets"), path.join(OUT, "assets"), { recursive: true });
-
-  // В страницы, которые печатаются не целиком, подставляем свежие релизы.
-  const home = path.join(OUT, "index.html");
-  const homeHtml = await readFile(home, "utf8");
-  await writeFile(
-    home,
-    homeHtml.replace(
-      '<div class="release-list" data-recent-releases></div>',
-      `<div class="release-list">${recentReleases(content)}</div>`
-    )
-  );
 
   const problems = CHECK_LINKS ? await checkLinks() : [];
   const size = `${((await du(OUT)) / 1024 / 1024).toFixed(1)} МБ`;
