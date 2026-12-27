@@ -20,37 +20,10 @@ import sharp from "sharp";
 import { loadContent } from "./content.mjs";
 import { fill, navMarkup } from "./template.mjs";
 import { escapeXml, plain, renderMarkdown } from "./markdown.mjs";
+import { RATIOS, SHOTS, SIZES, isTall, shotKey } from "./shots.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SITE = path.join(ROOT, "site");
-
-/**
- * Кадры сайта. Тип задаёт пропорцию: desktop — 16:9, portrait — 9:16,
- * paper — лист A4 целиком (210×297), его не обрезаем.
- */
-const SHOTS = [
-  { file: "01-objects.png", type: "desktop" },
-  { file: "02-project.png", type: "desktop" },
-  { file: "03-closure-cables.png", type: "desktop" },
-  { file: "04-new-cable.png", type: "desktop" },
-  { file: "05-splice-editor.png", type: "desktop" },
-  { file: "06-splice-scheme.png", type: "desktop" },
-  { file: "07-check.png", type: "desktop" },
-  { file: "08-photo-pins.png", type: "desktop" },
-  { file: "09-share-panel.png", type: "desktop" },
-  // Документ и публичная страница — длинные листы: их не обрезаем и не
-  // растягиваем, поэтому кадр держит свою пропорцию.
-  { file: "10-document.png", type: "tall" },
-  { file: "11-settings.png", type: "desktop" },
-  { file: "12-public.png", type: "tall" },
-  { file: "13-mobile-scheme.png", type: "portrait" },
-];
-
-const SIZES = {
-  desktop: { width: 1600, height: 900 },
-  portrait: { width: 414, height: 736 },
-  tall: { width: 900 },
-};
 
 /** Подкаталог на GitHub Pages. Пусто — сайт в корне (локальный предпросмотр). */
 const BASE = (process.env.SITE_BASE ?? "").replace(/\/$/, "");
@@ -65,6 +38,9 @@ const CHECK_LINKS = process.argv.includes("--check");
 
 /* ── Кадры ─────────────────────────────────────────────────────────────── */
 
+/** Размеры записанных кадров: из них собираются width/height в разметке. */
+let shotSizes = new Map();
+
 async function buildShots() {
   const from = path.join(ROOT, "docs", "screenshots");
   const to = path.join(OUT, "shots");
@@ -76,7 +52,7 @@ async function buildShots() {
     const size = SIZES[shot.type];
 
     const pipeline = sharp(source);
-    if (shot.type === "tall") {
+    if (isTall(shot)) {
       // Длинный лист: ширина фиксирована, высота по его собственной пропорции.
       await pipeline.resize({ width: size.width, withoutEnlargement: true }).png({ compressionLevel: 9 }).toFile(path.join(to, shot.file));
     } else {
@@ -89,12 +65,15 @@ async function buildShots() {
 
     const result = await sharp(path.join(to, shot.file)).metadata();
     const ratio = result.width / result.height;
-    const expected = shot.type === "desktop" ? 16 / 9 : shot.type === "portrait" ? 9 / 16 : null;
+    const expected = RATIOS[shot.type];
     if (expected !== null && Math.abs(ratio - expected) > 0.01) {
       throw new Error(
         `Кадр ${shot.file}: пропорция ${ratio.toFixed(3)}, ожидалась ${expected?.toFixed(3)} (${shot.type}).`
       );
     }
+    // Разметка берёт ширину и высоту отсюда: числа приходят из файла, а не из
+    // второго расчёта, поэтому разойтись с кадром не могут.
+    shotSizes.set(shot.file, { width: result.width, height: result.height });
     report.push(`${shot.file} ${result.width}×${result.height} ${shot.type}`);
   }
   return report;
@@ -148,9 +127,28 @@ function valuesFor(page, content) {
   };
 }
 
+/**
+ * Размеры кадров для разметки: `width="{{shot_10_document_width}}"`.
+ *
+ * Числа берутся из собранного файла (buildShots), а не переписываются в
+ * странице руками: иначе заявленный размер расходится с кадром и вёрстка
+ * дёргается. Составляем на весь реестр сразу — лишние ключи безвредны.
+ */
+function shotValues() {
+  const values = {};
+  for (const shot of SHOTS) {
+    const size = shotSizes.get(shot.file);
+    if (!size) continue;
+    const key = shotKey(shot.file);
+    values[`${key}_width`] = String(size.width);
+    values[`${key}_height`] = String(size.height);
+  }
+  return values;
+}
+
 async function page(name, content, extra = {}) {
   const raw = await readFile(path.join(SITE, "pages", `${name}.html`), "utf8");
-  return fill(await withIncludes(raw), { ...valuesFor(name, content), ...extra });
+  return fill(await withIncludes(raw), { ...valuesFor(name, content), ...shotValues(), ...extra });
 }
 
 /** Страница документации: markdown из docs/, тот же макет. */
@@ -160,6 +158,7 @@ async function docPage(doc, content, index) {
   const html = await withIncludes(raw);
   return fill(html, {
     ...valuesFor("docs", content),
+    ...shotValues(),
     title: escapeXml(doc.title),
     summary: escapeXml(doc.summary),
     body,
@@ -278,21 +277,34 @@ function siteUrl(content) {
   return content.siteUrl;
 }
 
-const PAGES = [
-  { file: "index.html", priority: "1.0" },
-  { file: "features.html", priority: "0.8" },
-  { file: "install.html", priority: "0.9" },
-  { file: "updates.html", priority: "0.8" },
-  { file: "document.html", priority: "0.8" },
-  { file: "gallery.html", priority: "0.6" },
-  { file: "docs/index.html", priority: "0.6" },
-];
+/** Приоритет страницы в карте сайта: чем ближе к «купи/поставь», тем выше. */
+const PRIORITIES = {
+  "index.html": "1.0",
+  "install.html": "0.9",
+  "features.html": "0.8",
+  "updates.html": "0.8",
+  "document.html": "0.8",
+  "gallery.html": "0.6",
+  "docs/index.html": "0.6",
+};
 
-function sitemap(content) {
-  const urls = PAGES.map(
-    (page) =>
-      `  <url><loc>${siteUrl(content)}/${page.file === "index.html" ? "" : page.file}</loc><priority>${page.priority}</priority></url>`
-  ).join("\n");
+/**
+ * Карта сайта из фактически записанных страниц.
+ *
+ * Раньше здесь был список из семи файлов, и пять справок `docs/*.html` в него
+ * не попадали: карта расходилась с сайтом. Поэтому список берётся из того,
+ * что сборка действительно записала, а приоритет — только из PRIORITIES.
+ * Страховочная страница 404 в карту не входит: её не индексируют.
+ */
+function sitemap(content, written) {
+  const urls = written
+    .map((file) => file.split(path.sep).join("/"))
+    .filter((file) => file !== "404.html")
+    .map(
+      (file) =>
+        `  <url><loc>${siteUrl(content)}/${file === "index.html" ? "" : file}</loc><priority>${PRIORITIES[file] ?? "0.5"}</priority></url>`
+    )
+    .join("\n");
   return `<?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls}
@@ -381,26 +393,34 @@ async function main() {
   const shots = await buildShots();
   await buildOgImage(content.version);
 
+  // Что сборка записала: из этого строится карта сайта, поэтому в ней не
+  // может быть страниц, которых нет.
+  const written = [];
+  const writePage = async (relative, html) => {
+    await writeFile(path.join(OUT, relative), html);
+    written.push(relative);
+  };
+
   // Страницы. Каждая получает свой набор блоков: остальные ключи шаблона
   // остаются незаполненными и падают при подстановке — так забытая вставка
   // видна сразу на сборке, а не пустым местом на сайте.
   const readme = (title) => readmeSection(content, title);
 
-  await writeFile(path.join(OUT, "index.html"), await page("index", content));
-  await writeFile(
-    path.join(OUT, "updates.html"),
+  await writePage("index.html", await page("index", content));
+  await writePage(
+    "updates.html",
     await page("updates", content, {
       releases: updatesPageBody(content),
       toc: updatesToc(content),
       count: String(content.published.length),
     })
   );
-  await writeFile(
-    path.join(OUT, "features.html"),
+  await writePage(
+    "features.html",
     await page("features", content, { readmeFeatures: readme("Возможности") })
   );
-  await writeFile(
-    path.join(OUT, "install.html"),
+  await writePage(
+    "install.html",
     await page("install", content, {
       readmeBackup: readme("Бэкап и восстановление"),
       readmePassword: readme("Забыли пароль"),
@@ -408,18 +428,18 @@ async function main() {
       readmeSecurity: readme("Безопасность"),
     })
   );
-  await writeFile(path.join(OUT, "document.html"), await page("document", content));
-  await writeFile(path.join(OUT, "gallery.html"), await page("gallery", content));
+  await writePage("document.html", await page("document", content));
+  await writePage("gallery.html", await page("gallery", content));
 
   for (const [index, doc] of content.docs.entries()) {
-    await writeFile(path.join(OUT, "docs", `${doc.slug}.html`), await docPage(doc, content, index));
+    await writePage(path.join("docs", `${doc.slug}.html`), await docPage(doc, content, index));
   }
-  await writeFile(path.join(OUT, "docs", "index.html"), await page("docs-index", content));
+  await writePage(path.join("docs", "index.html"), await page("docs-index", content));
 
   // 404 и служебные файлы.
-  await writeFile(path.join(OUT, "404.html"), await page("404", content));
+  await writePage("404.html", await page("404", content));
   await writeFile(path.join(OUT, "feed.xml"), feed(content));
-  await writeFile(path.join(OUT, "sitemap.xml"), sitemap(content));
+  await writeFile(path.join(OUT, "sitemap.xml"), sitemap(content, written));
   await writeFile(path.join(OUT, "robots.txt"), robots(content));
   await writeFile(path.join(OUT, ".nojekyll"), "");
 
@@ -441,7 +461,7 @@ async function main() {
   const size = `${((await du(OUT)) / 1024 / 1024).toFixed(1)} МБ`;
 
   console.log(`Сайт собран: ${path.relative(ROOT, OUT)} · ${size} · за ${Date.now() - started} мс`);
-  console.log(`Выпусков: ${content.published.length}, кадров: ${shots.length}, страниц: ${PAGES.length + content.docs.length + 2}`);
+  console.log(`Выпусков: ${content.published.length}, кадров: ${shots.length}, страниц: ${written.length}`);
   for (const line of shots) console.log(`  кадр ${line}`);
   if (CHECK_LINKS) {
     if (problems.length) {
