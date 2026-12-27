@@ -6,12 +6,13 @@
  *   node scripts/site/build.mjs --out <каталог>
  *
  * Сайт статический и кладётся на GitHub Pages в подкаталог /fiber-splice-scheme/,
- * поэтому все ссылки в страницах относительные: {{base}} — этот подкаталог.
+ * поэтому у каждой ссылки есть префикс {{base}}: на Pages это имя репозитория,
+ * локально — пустая строка. Ссылки получаются от корня подкаталога и работают
+ * в обоих случаях; checkLinks проверяет их и без префикса, и с ним.
  *
  * Установка и обновления не пишутся здесь руками: они собираются из README.md
- * и CHANGELOG.md (scripts/site/content.mjs). Скриншоты приводятся к 16:9 (или
- * 9:16 для телефона), потому что кадры разных пропорций ломают сетку страницы;
- * лист A4 остаётся A4 — его пропорция и есть смысл страницы документа.
+ * и CHANGELOG.md (scripts/site/content.mjs). Кадры и их пропорции — в
+ * scripts/site/shots.mjs: оттуда же приходят width/height для разметки.
  */
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
