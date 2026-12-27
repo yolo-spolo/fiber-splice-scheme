@@ -186,12 +186,12 @@ function anchor(version) {
 }
 
 /**
- * Один выпуск.
+ * Один релиз.
  *
- * Страница обновлений длинная: 15 выпусков с подробностями читать подряд
- * невозможно. Поэтому выпуск — это `details`: первые два раскрыты, остальные
+ * Страница обновлений длинная: 15 релизов с подробностями читать подряд
+ * невозможно. Поэтому релиз — это `details`: первые два раскрыты, остальные
  * показывают версию, дату и суть, а подробности открываются по нажатию.
- * Ссылка на якорь выпуска раскрывает его — см. site.js.
+ * Ссылка на якорь релиза раскрывает его — см. site.js.
  */
 function releaseBlock(release, { current, open = false }) {
   const parts = release.parts
@@ -209,7 +209,7 @@ function releaseBlock(release, { current, open = false }) {
 </details>`;
 }
 
-/** Три последних выпуска для главной: только заголовок и суть. */
+/** Три последних релиза для главной: только заголовок и суть. */
 function recentReleases(content) {
   return content.published
     .slice(0, 3)
@@ -264,7 +264,7 @@ function feed(content) {
   <channel>
     <title>Схема сварок — обновления</title>
     <link>${siteUrl(content)}/updates.html</link>
-    <description>Выпуски «Схемы сварок»: учёт оптических сварок в муфтах.</description>
+    <description>Релизы «Схемы сварок»: учёт оптических сварок в муфтах.</description>
     <language>ru</language>
     <lastBuildDate>${new Date(`${updated}T12:00:00Z`).toUTCString()}</lastBuildDate>
 ${items}
@@ -446,7 +446,7 @@ async function main() {
   // Мелочи: стили, скрипт, иконка.
   await cp(path.join(SITE, "assets"), path.join(OUT, "assets"), { recursive: true });
 
-  // В страницы, которые печатаются не целиком, подставляем свежие выпуски.
+  // В страницы, которые печатаются не целиком, подставляем свежие релизы.
   const home = path.join(OUT, "index.html");
   const homeHtml = await readFile(home, "utf8");
   await writeFile(
@@ -461,7 +461,7 @@ async function main() {
   const size = `${((await du(OUT)) / 1024 / 1024).toFixed(1)} МБ`;
 
   console.log(`Сайт собран: ${path.relative(ROOT, OUT)} · ${size} · за ${Date.now() - started} мс`);
-  console.log(`Выпусков: ${content.published.length}, кадров: ${shots.length}, страниц: ${written.length}`);
+  console.log(`Релизов: ${content.published.length}, кадров: ${shots.length}, страниц: ${written.length}`);
   for (const line of shots) console.log(`  кадр ${line}`);
   if (CHECK_LINKS) {
     if (problems.length) {

@@ -74,10 +74,10 @@
     if (close) close.addEventListener("click", function () { dialog.close(); });
   }
 
-  /* ── Ссылка на выпуск раскрывает его ──────────────────────────────────── */
+  /* ── Ссылка на релиз раскрывает его ───────────────────────────────────── */
 
   /* releases — details: переход по /updates.html#v0-9-0 обязан открыть
-     выпуск, иначе ссылка из ленты RSS ведёт в свёрнутый блок. */
+     релиз, иначе ссылка из ленты RSS ведёт в свёрнутый блок. */
   function openHashRelease() {
     if (!location.hash) return;
     var node = document.getElementById(location.hash.slice(1));
@@ -145,6 +145,12 @@
     });
   }
 
+  // Вторая дюжина нумеруется 13–24, как в приложении (src/lib/colors.ts):
+  // те же цвета с полосой, но номер продолжает первую дюжину.
+  function fiberNumber(index) {
+    return striped ? index + 13 : index + 1;
+  }
+
   function drawCable(container, side) {
     var colors = palette();
     container.innerHTML = "";
@@ -157,14 +163,14 @@
       button.dataset.side = side;
       button.setAttribute("aria-pressed", "false");
       button.innerHTML =
-        "<span>" + (index + 1) + "</span><small>" + color.short + "</small>";
+        "<span>" + fiberNumber(index) + "</span><small>" + color.short + "</small>";
       if (color.dark) button.style.color = "#111";
       else button.style.color = luminance(color.hex) > 0.6 ? "#111" : "#fff";
       if (color.striped) button.style.backgroundImage =
         "linear-gradient(115deg, transparent 42%, #111827 42%, #111827 58%, transparent 58%)";
       button.setAttribute(
         "aria-label",
-        "Волокно " + (index + 1) + ", " + color.name + ", кабель " + side.toUpperCase()
+        "Волокно " + fiberNumber(index) + ", " + color.name + ", кабель " + side.toUpperCase()
       );
       container.appendChild(button);
     });
@@ -200,8 +206,8 @@
       // вносит сварщик, здесь важно только показать поле.
       var loss = (0.03 + order * 0.01).toFixed(2);
       row.innerHTML =
-        "<b>К-1." + (order + 1) + "</b> A" + (splice.a + 1) + " " + colorA.short +
-        " → B" + (splice.b + 1) + " " + colorB.short + " · " + loss + " дБ";
+        "<b>К-1." + (order + 1) + "</b> A" + fiberNumber(splice.a) + " " + colorA.short +
+        " → B" + fiberNumber(splice.b) + " " + colorB.short + " · " + loss + " дБ";
       joints.appendChild(row);
     });
 
@@ -235,14 +241,14 @@
     var index = Number(button.dataset.index);
 
     if (findSplice(side, index)) {
-      say("Волокно " + (index + 1) + " уже сварено.");
+      say("Волокно " + fiberNumber(index) + " уже сварено.");
       return;
     }
 
     if (!pending) {
       pending = { side: side, index: index };
       button.setAttribute("aria-pressed", "true");
-      say("Выбрано волокно " + (index + 1) + " в кабеле " + side.toUpperCase() + ". Теперь волокно во втором кабеле.");
+      say("Выбрано волокно " + fiberNumber(index) + " в кабеле " + side.toUpperCase() + ". Теперь волокно во втором кабеле.");
       return;
     }
 
@@ -253,7 +259,7 @@
       });
       pending = { side: side, index: index };
       button.setAttribute("aria-pressed", "true");
-      say("Выбрано волокно " + (index + 1) + " в кабеле " + side.toUpperCase() + ".");
+      say("Выбрано волокно " + fiberNumber(index) + " в кабеле " + side.toUpperCase() + ".");
       return;
     }
 
