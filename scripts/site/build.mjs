@@ -242,6 +242,20 @@ function readmeSection(content, title) {
   return renderMarkdown(section, BASE);
 }
 
+/**
+ * Раздел README вместе с его заголовком.
+ *
+ * `sections()` заголовок «## 💾 Бэкап и восстановление» отрезает: он нужен
+ * ключом, а не текстом. Если печатать оттуда только тело, раздел попадает на
+ * страницу без подписи и сливается с предыдущим. Поэтому заголовок берём из
+ * README и печатаем сами — правка в README по-прежнему доезжает до сайта.
+ */
+function readmeBlock(content, title) {
+  const section = content.readmeSections.get(title);
+  if (!section) throw new Error(`В README нет раздела «${title}»`);
+  return `<h2>${escapeXml(title)}</h2>\n${renderMarkdown(section, BASE)}`;
+}
+
 /* ── Служебные файлы ───────────────────────────────────────────────────── */
 
 function feed(content) {
@@ -405,6 +419,9 @@ async function main() {
   // остаются незаполненными и падают при подстановке — так забытая вставка
   // видна сразу на сборке, а не пустым местом на сайте.
   const readme = (title) => readmeSection(content, title);
+  // Разделы, которые печатаются со своим заголовком: у макета нет своего
+  // заголовка над ними, иначе на странице оказались бы два.
+  const block = (title) => readmeBlock(content, title);
 
   await writePage("index.html", await page("index", content));
   await writePage(
@@ -422,10 +439,12 @@ async function main() {
   await writePage(
     "install.html",
     await page("install", content, {
-      readmeBackup: readme("Бэкап и восстановление"),
-      readmePassword: readme("Забыли пароль"),
-      readmeRemove: readme("Удаление"),
-      readmeSecurity: readme("Безопасность"),
+      readmeInstall: readme("Установка"),
+      readmeUpdate: readme("Обновление"),
+      readmeBackup: block("Бэкап и восстановление"),
+      readmePassword: block("Забыли пароль"),
+      readmeRemove: block("Удаление"),
+      readmeSecurity: block("Безопасность"),
     })
   );
   await writePage("document.html", await page("document", content));

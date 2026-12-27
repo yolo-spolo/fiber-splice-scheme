@@ -9,12 +9,16 @@
  * и тест сверяет разметку с ним, а не просто наличие атрибутов.
  */
 import { describe, expect, it } from "vitest";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { SHOTS, shotKey } from "./shots.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PAGES = path.join(ROOT, "site", "pages");
+const run = promisify(execFile);
 
 async function readPage(name) {
   return readFile(path.join(PAGES, `${name}.html`), "utf8");
@@ -104,6 +108,28 @@ describe("страницы сайта", () => {
     expect(html).toContain('data-striped="false"');
     expect(html).toContain('data-striped="true"');
   });
+
+  it("страница установки берёт команды и таблицы из README, а не из макета", async () => {
+    const html = await readPage("install");
+    expect(html).toContain("{{readmeInstall}}");
+    expect(html).toContain("{{readmeUpdate}}");
+    expect(html).not.toContain("docker compose pull");
+    expect(html).not.toContain("IMAGE_TAG=");
+  });
+
+  it("собранная страница установки содержит разделы из README", async () => {
+    const out = await mkdtemp(path.join(tmpdir(), "site-install-"));
+    try {
+      await run(process.execPath, [path.join(ROOT, "scripts", "site", "build.mjs"), "--out", out]);
+      const html = await readFile(path.join(out, "install.html"), "utf8");
+      expect(html).toContain("curl -LO");
+      expect(html).toContain("fiber-splice-scheme_appdata");
+      expect(html).toContain("APP_PORT");
+      expect(html).toContain("IMAGE_TAG=&lt;прежняя версия&gt;");
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  }, 30000);
 });
 
 /** Подстановки, которые сборка заполняет позже: контракт шаблона. */
@@ -120,6 +146,8 @@ const allowedKeys = new Set([
   "toc",
   "count",
   "readmeFeatures",
+  "readmeInstall",
+  "readmeUpdate",
   "readmeBackup",
   "readmePassword",
   "readmeRemove",
