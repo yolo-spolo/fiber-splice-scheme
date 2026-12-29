@@ -27,7 +27,7 @@ export type EditorFiber = Pick<
 
 export type EditorCable = Pick<
   CableRow,
-  "id" | "label" | "type" | "ownership" | "moduleCount" | "colorScheme" | "moduleColors"
+  "id" | "label" | "type" | "ownership" | "moduleCount" | "colorScheme" | "moduleColors" | "order"
 > & { fibers: EditorFiber[] };
 
 export type EditorCassette = Pick<CassetteRow, "id" | "number" | "capacity" | "label">;
@@ -82,6 +82,7 @@ export function closureEditorData(closure: ClosureData): ClosureEditorData {
       moduleCount: cable.moduleCount,
       colorScheme: cable.colorScheme,
       moduleColors: cable.moduleColors,
+      order: cable.order,
       fibers: cable.fibers.map(editorFiber),
     })),
     cassettes: closure.cassettes.map((cassette) => ({

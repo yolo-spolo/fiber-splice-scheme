@@ -10,6 +10,7 @@ import { SpliceScheme } from "@/components/splice-scheme";
 import { ColorLegend } from "@/components/color-legend";
 import { closureKindLabel, formatLatLng, formatPostalAddress } from "@/lib/address";
 import { actorLabel, type HistoryViewItem } from "@/lib/history-labels";
+import { cableOrderMap, spliceSides } from "@/lib/splice-sides";
 
 export function SpliceDocument({
   closure,
@@ -49,6 +50,7 @@ export function SpliceDocument({
       cable.fibers.map((f) => [
         f.id,
         {
+          cableId: cable.id,
           cableLabel: cable.label,
           moduleIndex: f.moduleIndex,
           position: f.position,
@@ -58,6 +60,7 @@ export function SpliceDocument({
       ]),
     ),
   );
+  const cableOrder = cableOrderMap(closure.cables);
 
   const splicesByCassette = new Map<string, typeof closure.splices>();
   for (const splice of closure.splices) {
@@ -360,8 +363,9 @@ export function SpliceDocument({
                     </thead>
                     <tbody>
                       {list.map((splice, index) => {
-                        const a = fiberById.get(splice.fiberAId);
-                        const b = fiberById.get(splice.fiberBId);
+                        const { leftId, rightId } = spliceSides(splice, fiberById, cableOrder);
+                        const a = fiberById.get(leftId);
+                        const b = fiberById.get(rightId);
                         return (
                       <tr key={splice.id} className="border-b border-[var(--color-track)]">
                             <Td className="w-6 tabular-nums text-[var(--color-ink-400)]">{index + 1}</Td>

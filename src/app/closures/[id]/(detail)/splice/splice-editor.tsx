@@ -8,9 +8,16 @@ import { SpliceScheme } from "@/components/splice-scheme";
 import { FiberColorPicker } from "@/components/fiber-color-picker";
 import { useShareToken } from "@/components/edit-scope";
 import { setFiberLabel } from "@/lib/actions/splices";
+import { cableOrderMap, spliceSides } from "@/lib/splice-sides";
 import type { EditorCable, EditorCassette, EditorFiber, EditorSplice } from "@/lib/editor-data";
 
-type FiberRef = { cableLabel: string; moduleIndex: number; position: number; colorCode: number };
+type FiberRef = {
+  cableId: string;
+  cableLabel: string;
+  moduleIndex: number;
+  position: number;
+  colorCode: number;
+};
 
 export function SpliceEditor({
   closureId,
@@ -54,6 +61,7 @@ export function SpliceEditor({
     for (const cable of cables) {
       for (const f of cable.fibers) {
         map.set(f.id, {
+          cableId: cable.id,
           cableLabel: cable.label,
           moduleIndex: f.moduleIndex,
           position: f.position,
@@ -63,6 +71,7 @@ export function SpliceEditor({
     }
     return map;
   }, [cables]);
+  const cableOrder = useMemo(() => cableOrderMap(cables), [cables]);
 
   // Подписи волокон отдельной картой: по id волокна, для панели выбранного.
   const fibersById = useMemo(() => {
@@ -121,6 +130,7 @@ export function SpliceEditor({
     const a = selectedA;
     setSelectedA(null);
     start(async () => {
+      const sides = spliceSides({ fiberAId: a, fiberBId: fiberId }, fiberIndex, cableOrder);
       const formData = new FormData();
       formData.set("closureId", closureId);
       formData.set("fiberAId", a);
@@ -132,7 +142,10 @@ export function SpliceEditor({
       const res = await createSplice(formData);
       if (res?.error) setError(res.error);
       else {
-        setUndo({ id: (res as { spliceId: string }).spliceId, text: `${describe(a)} ↔ ${describe(fiberId)}` });
+        setUndo({
+          id: (res as { spliceId: string }).spliceId,
+          text: `${describe(sides.leftId)} ↔ ${describe(sides.rightId)}`,
+        });
         setLoss("");
       }
     });
@@ -454,8 +467,9 @@ export function SpliceEditor({
             ) : (
               <ul className="max-h-[460px] divide-y divide-[var(--color-line)] overflow-y-auto">
                 {splices.map((s) => {
-                  const a = fiberIndex.get(s.fiberAId);
-                  const b = fiberIndex.get(s.fiberBId);
+                  const sides = spliceSides(s, fiberIndex, cableOrder);
+                  const a = fiberIndex.get(sides.leftId);
+                  const b = fiberIndex.get(sides.rightId);
                   const cassette = cassettes.find((c) => c.id === s.cassetteId);
                   return (
                     <li key={s.id} className="flex items-start gap-2 px-3.5 py-2">

@@ -1,4 +1,5 @@
 import { colorByCode, moduleColorCode } from "@/lib/colors";
+import { cableOrderMap, spliceSides } from "@/lib/splice-sides";
 
 export type SchemeCable = {
   id: string;
@@ -69,8 +70,7 @@ export function SpliceScheme({
     }
   }
 
-  const cableOrder = new Map<string, number>();
-  cables.forEach((cable, index) => cableOrder.set(cable.id, cable.order ?? index));
+  const cableOrder = cableOrderMap(cables);
 
   const byCassette = new Map<string, SchemeSplice[]>();
   for (const splice of splices) {
@@ -86,12 +86,12 @@ export function SpliceScheme({
 
       const pairs = new Map<string, { cableA: string; cableB: string; rows: SchemeSplice[] }>();
       for (const splice of list) {
-        const a = fiberById.get(splice.fiberAId);
-        const b = fiberById.get(splice.fiberBId);
+        const { leftId, rightId } = spliceSides(splice, fiberById, cableOrder);
+        const a = fiberById.get(leftId);
+        const b = fiberById.get(rightId);
         if (!a || !b) continue;
-        const aFirst = (cableOrder.get(a.cableId) ?? 0) <= (cableOrder.get(b.cableId) ?? 0);
-        const left = aFirst ? a : b;
-        const right = aFirst ? b : a;
+        const left = a;
+        const right = b;
         const key = `${left.cableId}|${right.cableId}`;
         const group = pairs.get(key) ?? { cableA: left.cableId, cableB: right.cableId, rows: [] };
         group.rows.push(splice);
@@ -101,10 +101,9 @@ export function SpliceScheme({
       const ordered = [...pairs.values()].map((group) => ({
         ...group,
         rows: [...group.rows].sort((x, y) => {
-          const fx = fiberById.get(x.fiberAId)!;
-          const fy = fiberById.get(y.fiberAId)!;
+          const fx = fiberById.get(spliceSides(x, fiberById, cableOrder).leftId)!;
+          const fy = fiberById.get(spliceSides(y, fiberById, cableOrder).leftId)!;
           return (
-            (cableOrder.get(fx.cableId) ?? 0) - (cableOrder.get(fy.cableId) ?? 0) ||
             fx.moduleIndex - fy.moduleIndex ||
             fx.position - fy.position
           );
@@ -145,6 +144,7 @@ export function SpliceScheme({
                     cableA={cableA}
                     cableB={cableB}
                     fiberById={fiberById}
+                    cableOrder={cableOrder}
                     metrics={WIDE}
                     className="doc-scheme-wide hidden sm:block"
                   />
@@ -153,6 +153,7 @@ export function SpliceScheme({
                     cableA={cableA}
                     cableB={cableB}
                     fiberById={fiberById}
+                    cableOrder={cableOrder}
                     metrics={NARROW}
                     className="doc-scheme-narrow block sm:hidden"
                     compact
@@ -190,6 +191,7 @@ function PairScheme({
   cableA,
   cableB,
   fiberById,
+  cableOrder,
   metrics,
   className,
   compact = false,
@@ -198,6 +200,7 @@ function PairScheme({
   cableA?: SchemeCable;
   cableB?: SchemeCable;
   fiberById: Map<string, FiberRef>;
+  cableOrder: Map<string, number>;
   metrics: Metrics;
   className?: string;
   compact?: boolean;
@@ -224,12 +227,17 @@ function PairScheme({
       <line x1={labelX} y1={head - 5} x2={width - labelX} y2={head - 5} stroke="var(--color-line)" strokeWidth="1" />
 
       {pair.rows.map((splice, index) => {
-        const leftRef = fiberById.get(splice.fiberAId)!;
-        const rightRef = fiberById.get(splice.fiberBId)!;
+        const { leftId, rightId } = spliceSides(splice, fiberById, cableOrder);
+        const leftRef = fiberById.get(leftId)!;
+        const rightRef = fiberById.get(rightId)!;
         const y = head + index * row + row / 2;
         const dashed = splice.kind === "TRANSIT" || splice.kind === "MECHANICAL";
         const leftColor = colorByCode(leftRef.colorCode);
         const rightColor = colorByCode(rightRef.colorCode);
+        // КДЗС (защитная гильза): полупрозрачная капсула поверх стыка, сквозь
+        // неё видны обе цветные половины линии сварки.
+        const capsuleW = compact ? 26 : 34;
+        const capsuleH = compact ? 11 : 13;
         // Маркер модуля — кружок, чип жилы — квадрат: формы разные, поэтому
         // их не спутать ни на цветной, ни на ч/б печати.
         const tube = compact ? 6 : 7;
@@ -265,7 +273,16 @@ function PairScheme({
 
             {isLightColor(leftColor.hex) && (
               <path
-                d={`M ${mid - gap} ${y} C ${mid - gap / 3} ${y}, ${mid + gap / 3} ${y}, ${mid + gap} ${y}`}
+                d={`M ${mid - gap} ${y} C ${mid - gap / 3} ${y}, ${mid - gap / 6} ${y}, ${mid} ${y}`}
+                fill="none"
+                stroke="var(--color-line-backing)"
+                strokeWidth={compact ? 2.6 : 3}
+                strokeLinecap="round"
+              />
+            )}
+            {isLightColor(rightColor.hex) && (
+              <path
+                d={`M ${mid} ${y} C ${mid + gap / 6} ${y}, ${mid + gap / 3} ${y}, ${mid + gap} ${y}`}
                 fill="none"
                 stroke="var(--color-line-backing)"
                 strokeWidth={compact ? 2.6 : 3}
@@ -273,7 +290,7 @@ function PairScheme({
               />
             )}
             <path
-              d={`M ${mid - gap} ${y} C ${mid - gap / 3} ${y}, ${mid + gap / 3} ${y}, ${mid + gap} ${y}`}
+              d={`M ${mid - gap} ${y} C ${mid - gap / 3} ${y}, ${mid - gap / 6} ${y}, ${mid} ${y}`}
               fill="none"
               stroke={leftColor.hex}
               strokeWidth={compact ? 1.5 : 1.7}
@@ -281,11 +298,37 @@ function PairScheme({
               strokeDasharray={dashed ? "4 3" : undefined}
               opacity="0.92"
             />
+            <path
+              d={`M ${mid} ${y} C ${mid + gap / 6} ${y}, ${mid + gap / 3} ${y}, ${mid + gap} ${y}`}
+              fill="none"
+              stroke={rightColor.hex}
+              strokeWidth={compact ? 1.5 : 1.7}
+              strokeLinecap="round"
+              strokeDasharray={dashed ? "4 3" : undefined}
+              opacity="0.92"
+            />
             <circle cx={mid - gap} cy={y} r="2.2" fill={leftColor.hex} />
             <circle cx={mid + gap} cy={y} r="2.2" fill={rightColor.hex} />
+            <rect
+              x={mid - capsuleW / 2}
+              y={y - capsuleH / 2}
+              width={capsuleW}
+              height={capsuleH}
+              rx={capsuleH / 2}
+              fill="var(--color-paper)"
+              fillOpacity="0.55"
+              stroke="var(--color-line-strong)"
+              strokeWidth="1.1"
+            />
 
             {splice.lossDb != null && (
-              <text x={mid} y={y - 4.5} fontSize={compact ? 7.5 : 8.5} fill="var(--color-ink-400)" textAnchor="middle">
+              <text
+                x={mid}
+                y={y - capsuleH / 2 - 3.5}
+                fontSize={compact ? 7.5 : 8.5}
+                fill="var(--color-ink-400)"
+                textAnchor="middle"
+              >
                 {splice.lossDb.toFixed(2)} дБ
               </text>
             )}
